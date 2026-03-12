@@ -1,0 +1,24 @@
+# Copy to config.yaml and adjust.
+
+reader:
+  # RS232 / RS485 (via USB adapter) — set to your OS port
+  # macOS: /dev/tty.usbserial-* or /dev/cu.usbserial-*
+  # Linux: /dev/ttyUSB0
+  # Windows: COM3  (Device Manager → Ports (COM & LPT) → USB-SERIAL)
+  serial_port: "COM3"
+  baud_rate: 115200
+  # Some readers use 9600 — check manual
+  timeout_seconds: 1.0
+
+# 3–6 m range → same tag reported many times; collapse to one "tap"
+debounce_ms: 2000
+
+# Optional: POST each tap { "epc": "...", "student_id": "...", "ts": "..." }
+webhook_url: null
+# webhook_url: "https://your-server.com/rfid-tap"
+
+# SQLite paths (created automatically)
+database_path: "data/studentdetector.db"
+
+# Raw log file when using --raw-log (helps reverse-engineer protocol)
+raw_log_path: "captures/raw.log"
