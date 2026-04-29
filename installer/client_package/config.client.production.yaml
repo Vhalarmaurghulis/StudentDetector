@@ -1,0 +1,16 @@
+# Client scanner production profile
+# Final static client settings.
+
+reader:
+  serial_port: "COM3"
+  baud_rate: 115200
+  timeout_seconds: 1.0
+  binary_frame_header_hex: "E0F8FEFE"
+  binary_frame_length: 27
+  binary_frame_mask_tail_bytes: 4
+
+client_scanner:
+  enabled: true
+  server_base_url: "http://192.168.1.110:5050"
+  debounce_ms: 1200
+  skip_known_cards: false

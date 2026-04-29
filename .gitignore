@@ -2,5 +2,15 @@
 __pycache__/
 *.pyc
 config.yaml
+.env
 data/
 captures/*.log
+captures/*.hex
+.server_mode
+.client_mode
+Untitled
+StudentDetectorDisplay/bin/
+StudentDetectorDisplay/obj/
+installer/output/
+installer/client_package/StudentDetectorDisplay.exe
+installer/display_package/StudentDetectorDisplay.exe

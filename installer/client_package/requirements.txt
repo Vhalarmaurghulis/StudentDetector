@@ -1,0 +1,9 @@
+pyserial>=3.5
+PyYAML>=6.0
+httpx>=0.27.0
+python-dotenv>=1.0.0
+flask>=3.0.0
+
+# SQL Server contact lookup (optional). On Windows use Python 3.12–3.13 for binary wheels,
+# or install C++ Build Tools if you must use pyodbc on newer Python:
+#   pip install -r requirements-sql.txt

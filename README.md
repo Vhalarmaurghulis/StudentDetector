@@ -13,6 +13,33 @@ Integrates a **middle-range UHF reader** (RS232 / RS485 / Wiegand) with your tag
 | **5. Optional webhook** | In `config.yaml`, set `webhook_url: "https://..."` — each tap POSTs JSON `{ "epc", "student_id", "enrolled" }`. |
 | **6. No hardware yet** | `python reader_service.py --mock` — type/paste EPC hex to test enrollment and logging. |
 
+## Client-Server tag assignment mode (new)
+
+Use this when scanner is on a different PC and assignment is done on the server PC.
+
+### What you get
+
+- Client scans cards quickly and sends EPC to server over HTTP.
+- Server stores scanned cards in order as `tag1`, `tag2`, `tag3`, ...
+- In server Enroll UI, pick a scanned tag and assign it to students one-by-one.
+
+Example workflow:
+
+- Scan 100 cards on client -> server queue shows `tag1..tag100`
+- On server UI: assign `Daniel Agua -> tag1`, `Maria Cruz -> tag2`, etc.
+
+### Run steps
+
+1. **Server PC**
+   - Run `run_enroll_ui.bat` (or `python enroll_ui.py`)
+   - Keep server reachable from client network (example `http://192.168.1.12:5050`)
+2. **Client PC (reader attached)**
+   - Set `client_scanner.server_base_url` in `config.yaml` to server URL
+   - Run `run_client_scanner.bat` (or `python client_scanner.py`)
+3. **Assign on server UI**
+   - Open enroll UI and use **Client scanned tags (server queue)** section
+   - Click **Use selected tag in form**, then save student assignment
+
 **Where data is stored**
 
 - **Enrollments + tap history:** SQLite file `data/studentdetector.db` (path set in `config.yaml`).
@@ -127,6 +154,61 @@ For a PC that stays on, you can use **Task Scheduler** to run at logon:
 - Start in: `C:\StudentDetector`
 
 Or run in a minimized window with `pythonw` if you don’t need the console (logging still goes to SQLite).
+
+## Dev vs Production profiles
+
+Use separate configs/scripts so you can test aggressively in dev and enforce strict limits in production:
+
+- Development:
+  - Config: `config.development.yaml`
+  - Run: `run_dev.bat`
+  - Higher SMS limits / shorter cooldowns for validation.
+- Production:
+  - Config: `config.production.yaml`
+  - Run: `run_prod.bat`
+  - Parent-safe defaults (includes `daily_limit_per_phone: 2` for IN/OUT behavior).
+
+Before first run, set SQL password for each shell session (recommended):
+
+```bat
+set SQL_SERVER_PASSWORD=your_password_here
+```
+
+## Client installer package (scanner + display)
+
+This project includes a Windows installer pipeline for client machines:
+
+- `client_scanner` packaged as `student_client_scanner.exe`
+- `StudentDetectorDisplay` published as standalone exe
+- launcher menu after install:
+  - Run Student Detector Display
+  - Run Client Scanner (Development)
+  - Run Client Scanner (Production)
+
+Build installer on the server/dev machine:
+
+```bat
+build_client_installer.bat
+```
+
+Result:
+
+- `installer\output\StudentDetectorClientSetup.exe`
+
+On client PC:
+
+1. Run `StudentDetectorClientSetup.exe`
+2. Open installed folder/config and set `SERVER_IP` in:
+   - `config.client.development.yaml`
+   - `config.client.production.yaml`
+3. Launch `StudentDetector Client Launcher` from desktop/start menu.
+
+Notes:
+
+- If scanner exe build is not available on your build Python version, installer still includes `client_scanner.py`.
+- In that fallback mode, install Python 3.12+ on client PC and run:
+  - `pip install -r requirements.txt`
+- Installer builder now auto-tries `py -3.12` first for scanner EXE packaging (recommended).
 
 ### 6. Firewall / webhook
 

@@ -1,0 +1,67 @@
+# Development profile (high-observability, easier testing)
+#
+# Fast local loop (same PC):
+#   1) run_enroll_ui_dev.bat
+#   2) run_client_scanner_dev.bat   (reader on this PC; or use reader mock below)
+#   3) Browser: http://127.0.0.1:5050 — assign tags from "Client scanned tags"
+#
+# Reader only (no client queue): run_dev.bat  (add --mock to test without hardware)
+
+reader:
+  serial_port: "COM3"
+  baud_rate: 115200
+  timeout_seconds: 1.0
+  binary_frame_header_hex: "E0F8FEFE"
+  binary_frame_length: 27
+  binary_frame_mask_tail_bytes: 4
+
+debounce_ms: 5000
+webhook_url: "http://192.168.1.12:5051/tap"
+database_path: "data/studentdetector.db"
+enroll_ui_url: "http://192.168.1.110:5050"
+raw_log_path: null
+
+sms_bridge:
+  endpoints:
+    - host: "127.0.0.1"
+      port: 5000
+    - host: "127.0.0.1"
+      port: 5001
+  min_seconds_between_sms: 6
+  retry_base_seconds: 8
+  retry_max_seconds: 180
+  retry_max_attempts: 6
+  same_message_cooldown_seconds: 300
+  student_cooldown_seconds: 60
+  daily_limit_per_phone: 30
+  use_arrived_left: true
+  arrived_templates:
+    - "Your child {name} ({student_id}) has ARRIVED at school at {time}."
+    - "Arrival confirmed: {name} ({student_id}) at {time}."
+  left_templates:
+    - "Your child {name} ({student_id}) has LEFT school at {time}."
+    - "Dismissal confirmed: {name} ({student_id}) at {time}."
+  # Teacher/staff attendance SMS (comma-separated). Uncomment and set real numbers for testing.
+  management_phones: "09288334687"
+  management_arrived_message: "[Attendance] {role} {name} (ID {student_id}) arrived at {time}."
+  management_left_message: "[Attendance] {role} {name} (ID {student_id}) left at {time}."
+
+# Set enabled: false if SQL is unreachable during local testing (optional contact lookup).
+sql_server:
+  enabled: false
+  host: "192.168.1.110"
+  port: 1433
+  database: "AdminStudentDB"
+  user: "superadmin"
+  password: ""
+  # set password in environment (recommended):
+  #   set SQL_SERVER_PASSWORD=your_password_here
+
+# Push scans to enroll UI queue (same machine: keep server_base_url on 127.0.0.1).
+client_scanner:
+  enabled: true
+  server_base_url: "http://127.0.0.1:5050"
+  debounce_ms: 800
+  skip_known_cards: false
+  # When true, /api/pending_scan also runs attendance flow (SMS + display webhook).
+  forward_to_attendance: true

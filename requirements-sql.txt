@@ -1,0 +1,3 @@
+# Optional: install after requirements.txt when sql_server.enabled and ODBC lookup is needed.
+# Prefer Python 3.12 on Windows so pip gets a prebuilt pyodbc wheel (no MSVC required).
+pyodbc>=5.0.0

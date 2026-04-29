@@ -1,0 +1,59 @@
+# Production profile (strict parent-notification controls)
+# Goal: at most 2 SMS/day per parent number (usually IN + OUT).
+
+reader:
+  serial_port: "COM3"
+  baud_rate: 115200
+  timeout_seconds: 1.0
+  binary_frame_header_hex: "E0F8FEFE"
+  binary_frame_length: 27
+  binary_frame_mask_tail_bytes: 4
+
+debounce_ms: 3600000
+webhook_url: "http://192.168.1.12:5051/tap"
+database_path: "data/studentdetector.db"
+enroll_ui_url: "http://192.168.1.110:5050"
+raw_log_path: null
+
+sms_bridge:
+  endpoints:
+    - host: "127.0.0.1"
+      port: 5000
+    - host: "127.0.0.1"
+      port: 5001
+  min_seconds_between_sms: 10
+  retry_base_seconds: 10
+  retry_max_seconds: 300
+  retry_max_attempts: 6
+  same_message_cooldown_seconds: 1800
+  student_cooldown_seconds: 600
+  daily_limit_per_phone: 2
+  use_arrived_left: true
+  arrived_templates:
+    - "Your child {name} ({student_id}) has ARRIVED at school at {time}."
+    - "{name} ({student_id}) is now IN school as of {time}."
+  left_templates:
+    - "Your child {name} ({student_id}) has LEFT school at {time}."
+    - "{name} ({student_id}) is now OUT of school as of {time}."
+  # Teacher/staff: comma-separated admin phones (enroll with role teacher/staff in the web UI).
+  # management_phones: "09171234567,09281234567"
+  management_arrived_message: "[Attendance] {role} {name} (ID {student_id}) arrived at {time}."
+  management_left_message: "[Attendance] {role} {name} (ID {student_id}) left at {time}."
+
+sql_server:
+  enabled: true
+  host: "192.168.1.110"
+  port: 1433
+  database: "AdminStudentDB"
+  user: "superadmin"
+  password: ""
+  # set password in environment (recommended):
+  #   set SQL_SERVER_PASSWORD=your_password_here
+
+# Client scanner queue mode (scanner -> enroll server queue)
+client_scanner:
+  enabled: true
+  server_base_url: "http://127.0.0.1:5050"
+  debounce_ms: 800
+  skip_known_cards: false
+  forward_to_attendance: true

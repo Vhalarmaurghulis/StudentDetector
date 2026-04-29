@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StudentDetector — Enroll students</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --ok: #238636;
+      --danger: #da3633;
+      --radius: 8px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .top-nav {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(13,17,23,0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 0.5rem 1rem;
+    }
+    .top-nav-inner {
+      max-width: none;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem 1rem;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+    .nav-links a {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 0.875rem;
+      padding: 0.35rem 0.6rem;
+      border-radius: 6px;
+    }
+    .nav-links a.active {
+      background: #21262d;
+      color: #79c0ff;
+      font-weight: 600;
+    }
+    .nav-links a:hover { background: #21262d; color: #79c0ff; }
+    .nav-meta { font-size: 0.8rem; color: var(--muted); }
+    .wrap { max-width: none; margin: 0 auto; padding: 0.85rem 1rem 1.25rem; }
+    h1 { font-size: 1.45rem; color: var(--accent); margin: 0 0 0.35rem; letter-spacing: 0.01em; }
+    .hint { font-size: 0.875rem; color: var(--muted); margin: 0 0 1rem; max-width: 72ch; line-height: 1.55; }
+    section { margin-bottom: 0.8rem; }
+    section h2 {
+      font-size: 1rem;
+      color: #c9d1d9;
+      margin: 0 0 0.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .badge {
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: #21262d;
+      color: var(--muted);
+      padding: 0.15rem 0.45rem;
+      border-radius: 4px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.7rem 0.75rem;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+    }
+    .layout {
+      display: grid;
+      gap: 1.25rem;
+    }
+    /* Wide screens: tag queue gets most width; enrollment form stays a narrow sidebar. */
+    @media (min-width: 1024px) {
+      .layout {
+        grid-template-columns: minmax(0, 1fr) minmax(240px, 300px);
+        align-items: stretch;
+      }
+      .layout .col-side {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+        justify-content: flex-start;
+      }
+      .layout .col-form {
+        position: sticky;
+        top: 3.25rem;
+        width: 100%;
+        max-width: 320px;
+        justify-self: end;
+      }
+      .layout .col-side section {
+        margin-bottom: 0;
+      }
+      #last-scan {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+      }
+    }
+    @media (min-width: 1280px) {
+      .layout {
+        grid-template-columns: minmax(0, 1fr) 300px;
+      }
+    }
+    .col-form .card h2 {
+      font-size: 0.95rem;
+    }
+    .col-form form {
+      gap: 0.5rem;
+    }
+    .col-form label {
+      font-size: 0.75rem;
+    }
+    .col-form input[type="text"],
+    .col-form input[type="file"],
+    .col-form select {
+      font-size: 0.875rem;
+      padding: 0.4rem 0.55rem;
+    }
+    .col-form button[type="submit"] {
+      padding: 0.55rem;
+      font-size: 0.875rem;
+    }
+    form { display: grid; gap: 0.65rem; }
+    label { display: block; font-size: 0.8rem; font-weight: 500; color: #c9d1d9; }
+    input[type="text"], input[type="search"], input[type="file"], select {
+      width: 100%;
+      padding: 0.5rem 0.65rem;
+      font-size: 0.95rem;
+      background: #0d1117;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+    }
+    input:focus, select:focus { outline: none; border-color: var(--accent); }
+    input::placeholder { color: #6e7681; }
+    input[readonly] { opacity: 0.85; cursor: not-allowed; }
+    button, .btn {
+      padding: 0.5rem 0.85rem;
+      font-size: 0.875rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+    }
+    button[type="submit"] { background: var(--ok); color: #fff; width: 100%; padding: 0.65rem; }
+    button[type="submit"]:hover { background: #2ea043; }
+    button.danger, button.danger { background: var(--danger); color: #fff; }
+    button.danger:hover { background: #f85149; }
+    button.secondary { background: #21262d; color: var(--accent); border: 1px solid var(--border); }
+    button.secondary:hover { background: #30363d; }
+    button.tiny { padding: 0.2rem 0.45rem; font-size: 0.72rem; font-weight: 500; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-end; margin-bottom: 0.55rem; }
+    .toolbar .grow { flex: 1; min-width: 160px; }
+    .msg { padding: 0.65rem 0.85rem; border-radius: var(--radius); margin-bottom: 1rem; }
+    .msg.success { background: #23863633; border: 1px solid var(--ok); color: #3fb950; }
+    .msg.error { background: #da363333; border: 1px solid var(--danger); color: #f85149; }
+    .table-scroll { overflow: auto; max-height: min(60vh, 520px); border: 1px solid #21262d; border-radius: 6px; }
+    table.data { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    table.data th, table.data td { padding: 0.4rem 0.5rem; text-align: left; border-bottom: 1px solid #21262d; vertical-align: middle; }
+    table.data th { color: var(--muted); font-weight: 500; position: sticky; top: 0; background: #161b22; z-index: 1; }
+    table.data tr:hover td { background: #1c2128; }
+    .epc { font-family: ui-monospace, monospace; font-size: 0.72rem; color: #79c0ff; }
+    .epc-short { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .actions { white-space: nowrap; }
+    .actions form { display: inline; margin: 0; padding: 0; }
+    .actions button { margin-left: 0.2rem; }
+    .thumb { width: 40px; height: 40px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); background: #21262d; vertical-align: middle; }
+    .pagination {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .pagination a.btn-page {
+      background: #21262d;
+      color: var(--accent);
+      border: 1px solid var(--border);
+      padding: 0.35rem 0.65rem;
+    }
+    .pagination a.btn-page:hover { background: #30363d; }
+    .pagination .disabled { opacity: 0.4; pointer-events: none; }
+    .inline-check { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8125rem; color: var(--muted); }
+    .inline-check input { width: auto; }
+    .pending-filters { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0; align-items: center; }
+    .pending-filters input[type="search"] {
+      flex: 1;
+      min-width: 12rem;
+      max-width: 28rem;
+    }
+    /* Queue table: show full EPC with wrapping (main pain point was narrow column). */
+    #queue .queue-table-wrap {
+      max-height: min(58vh, 620px);
+      overflow: auto;
+      border: 1px solid #21262d;
+      border-radius: 6px;
+    }
+    #queue table.data td.epc {
+      white-space: normal;
+      word-break: break-all;
+      line-height: 1.35;
+      min-width: 12rem;
+    }
+    #queue table.data th:nth-child(3) {
+      min-width: 14rem;
+    }
+    #queue .epc-wrap {
+      display: block;
+      font-size: 0.76rem;
+    }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+    code { font-size: 0.85em; background: #21262d; padding: 0.1rem 0.35rem; border-radius: 4px; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    /* Directory tab: fit full width and avoid horizontal scrollbar. */
+    .dir-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.6rem;
+      margin-bottom: 0.3rem;
+    }
+    .dir-count {
+      margin: 0 0 0.5rem;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    #directory .table-scroll {
+      overflow: hidden;
+      max-height: none;
+      border: 1px solid #21262d;
+      border-radius: 8px;
+      background: #0f151d;
+    }
+    .dir-grid-head,
+    .dir-grid-row {
+      display: grid;
+      grid-template-columns: 42px 70px 110px minmax(130px, 1.1fr) minmax(105px, 0.9fr) minmax(105px, 0.9fr) minmax(290px, 2fr) 150px;
+      gap: 0.35rem;
+      align-items: center;
+      padding: 0.35rem 0.45rem;
+    }
+    .dir-grid-head {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: #161b22;
+      border-bottom: 1px solid #21262d;
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    .dir-grid-body .dir-grid-row {
+      border-bottom: 1px solid #1d232c;
+      font-size: 0.82rem;
+    }
+    .dir-grid-body .dir-grid-row:last-child { border-bottom: none; }
+    .dir-cell {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .dir-grid-row .name-cell { font-weight: 600; color: #dce5ee; }
+    .dir-grid-row .id-cell { font-weight: 700; }
+    #directory .epc {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      min-width: 0;
+    }
+    #directory .epc-short {
+      flex: 1;
+      min-width: 0;
+      max-width: none;
+      overflow: visible;
+      text-overflow: clip;
+      white-space: normal;
+      word-break: break-all;
+    }
+    #directory .clip-epc {
+      flex: 0 0 auto;
+    }
+    #directory .actions {
+      white-space: nowrap;
+      text-align: right;
+      overflow: visible;
+      text-overflow: clip;
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 0.22rem;
+    }
+    #directory .actions .btn,
+    #directory .actions .danger.tiny {
+      padding: 0.2rem 0.38rem;
+      font-size: 0.7rem;
+    }
+    #directory .actions .action-btn {
+      width: 64px;
+      text-align: center;
+      padding-left: 0;
+      padding-right: 0;
+    }
+    #directory .actions form { display: block; margin: 0; }
+    #directory .role-pill {
+      display: inline-block;
+      font-size: 0.68rem;
+      color: #8b949e;
+      background: #21262d;
+      border: 1px solid #30363d;
+      border-radius: 999px;
+      padding: 0.08rem 0.36rem;
+      text-transform: capitalize;
+    }
+    @media (max-width: 1280px) {
+      .dir-grid-head,
+      .dir-grid-row {
+        grid-template-columns: 38px 66px 96px minmax(100px, 1fr) minmax(90px, 0.8fr) minmax(90px, 0.8fr) minmax(220px, 1.6fr) 132px;
+        gap: 0.25rem;
+        padding: 0.32rem 0.35rem;
+      }
+    }
+    #directory .actions .btn { margin-right: 0.18rem; }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(1, 4, 9, 0.66);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 1rem;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: min(640px, 96vw);
+      max-height: 92vh;
+      overflow: auto;
+      background: #111923;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 24px 48px rgba(0,0,0,0.45);
+      padding: 1rem;
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.8rem;
+      margin-bottom: 0.8rem;
+    }
+    .modal-head h3 { margin: 0; font-size: 1rem; color: #c9d1d9; }
+    .modal-close {
+      background: #21262d;
+      color: #c9d1d9;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+      padding: 0.25rem 0.55rem;
+      font-size: 0.85rem;
+    }
+    .modal-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.65rem;
+    }
+    .modal-grid .full { grid-column: 1 / -1; }
+    @media (max-width: 760px) {
+      .modal-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top-nav">
+    <div class="top-nav-inner">
+      <nav class="nav-links" aria-label="Section skip links">
+        <a href="{{ enroll_tab_url }}" class="{% if active_tab == 'enroll' %}active{% endif %}">Enroll & queue</a>
+        <a href="{{ directory_tab_url }}" class="{% if active_tab == 'directory' %}active{% endif %}">Student & teacher directory</a>
+      </nav>
+      <span class="nav-meta">StudentDetector · scale-friendly enroll UI</span>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <h1>{% if editing %}Edit enrollment{% else %}Enroll students{% endif %}</h1>
+    <p class="hint">Scan tags on the left, then save details on the right. Open the <strong>Student &amp; teacher directory</strong> tab for full search and bulk management.</p>
+
+    {% if message %}
+    <div class="msg {{ message.type }}" role="alert">{{ message.text }}</div>
+    {% endif %}
+
+    <div class="layout" {% if active_tab != 'enroll' %}style="display:none;"{% endif %}>
+      <div class="col-side">
+        <section id="queue" class="card" aria-labelledby="queue-heading">
+          <h2 id="queue-heading">Tag queue <span class="badge">client scanner</span></h2>
+          <p class="hint" style="margin-top:0">Scans arrive as <strong>tag1</strong>, <strong>tag2</strong>, … Pick one, then <strong>Use in form</strong> (narrow panel on the right).</p>
+          <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap; margin-bottom:0.5rem;">
+            <select id="pendingSelect" aria-label="Select pending tag" style="padding:0.45rem 0.6rem; flex:1; min-width:min(100%, 280px); max-width:100%;">
+              <option value="">No pending tags yet</option>
+            </select>
+            <button type="button" class="secondary" id="usePendingBtn" style="display:none;">Use in form</button>
+            <span class="hint" id="pendingCountLabel">0 pending</span>
+          </div>
+          <div class="pending-filters">
+            <label class="sr-only" for="pendingFilterInput">Filter queue table</label>
+            <input type="search" id="pendingFilterInput" placeholder="Filter table (tag, EPC, student…)" autocomplete="off">
+            <label class="inline-check"><input type="checkbox" id="pendingHideAssigned"> Hide assigned</label>
+          </div>
+          <div class="queue-table-wrap">
+            <table class="data">
+              <thead><tr><th>Tag</th><th>Status</th><th>EPC (full)</th><th>Student</th><th></th></tr></thead>
+              <tbody id="pendingTbody">
+                {% for p in pending_cards %}
+                <tr data-status="{{ p.status }}" data-haystack="{{ (p.tag_label ~ ' ' ~ p.epc ~ ' ' ~ (p.assigned_student_id or ''))|lower|e }}">
+                  <td>{{ p.tag_label }}</td>
+                  <td>{{ p.status }}</td>
+                  <td class="epc" title="{{ p.epc }}"><span class="epc-wrap">{{ p.epc }}</span></td>
+                  <td>{{ p.assigned_student_id or '—' }}</td>
+                  <td><button type="button" class="danger tiny" data-remove-epc="{{ p.epc }}">Remove</button></td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="last-scan" class="card" aria-labelledby="last-scan-heading">
+          <h2 id="last-scan-heading">Last scanned EPC <span class="badge">run.bat reader</span></h2>
+          <p class="hint" style="margin-top:0">Updates when <code>reader_service</code> reports a tag (separate from client queue).</p>
+          <div class="epc" style="margin:0.25rem 0 0.5rem; min-height:1.35em; word-break:break-all;" id="lastEpcDisplay">— Waiting for reader…</div>
+          <button type="button" class="secondary" id="useEpcBtn" style="display:none;">Copy EPC to form</button>
+        </section>
+      </div>
+
+      <div class="col-form">
+        <section id="form" class="card" aria-labelledby="form-heading">
+          <h2 id="form-heading">{% if editing %}Save changes{% else %}New enrollment{% endif %}</h2>
+          {% if editing %}
+          <p class="hint" style="margin-top:0"><strong>EPC</strong> cannot be changed on this screen. Remove and enroll again if the tag changed. Use <strong>Remove photo</strong> to clear a picture without uploading a replacement.</p>
+          {% endif %}
+          <form method="post" action="{{ url_for('enroll') }}" enctype="multipart/form-data">
+            <fieldset style="border:1px solid var(--border); border-radius:6px; padding:0.5rem 0.65rem; margin:0;">
+              <legend style="font-size:0.75rem; color:var(--muted); padding:0 0.25rem;">Person type</legend>
+              <div class="role-row" style="display:flex; flex-wrap:wrap; gap:0.65rem 1rem; font-size:0.8125rem;">
+                <label class="inline-check" style="margin:0;"><input type="radio" name="person_role" value="student" {% if not prefill or (prefill.person_role or 'student') == 'student' %}checked{% endif %}> Student</label>
+                <label class="inline-check" style="margin:0;"><input type="radio" name="person_role" value="teacher" {% if prefill and prefill.person_role == 'teacher' %}checked{% endif %}> Teacher</label>
+                <label class="inline-check" style="margin:0;"><input type="radio" name="person_role" value="staff" {% if prefill and prefill.person_role == 'staff' %}checked{% endif %}> Staff</label>
+              </div>
+            </fieldset>
+            <p class="hint" style="margin:0; font-size:0.72rem;">Teachers &amp; staff: tap SMS goes to <strong>management</strong> numbers in <code>sms_bridge.management_phones</code> (not the contact field).</p>
+            <label for="epc">EPC</label>
+            <input id="epc" name="epc" type="text" required autocomplete="off" placeholder="Paste or use queue / last scan buttons" value="{{ prefill.epc if prefill else '' }}" {% if editing %}readonly{% endif %}>
+            <label for="student_id">ID (student / employee code)</label>
+            <input id="student_id" name="student_id" type="text" required placeholder="e.g. 2026-001 or EMP-1024" value="{{ prefill.student_id if prefill else '' }}">
+            <label for="student_name">Name (optional)</label>
+            <input id="student_name" name="student_name" type="text" placeholder="Display name" value="{{ prefill.student_name if prefill else '' }}">
+            <label for="grade">Grade or department (optional)</label>
+            <input id="grade" name="grade" type="text" placeholder="e.g. Grade 10, Science dept." value="{{ prefill.grade if prefill else '' }}">
+            <label for="contact">Contact (optional)</label>
+            <input id="contact" name="contact" type="text" placeholder="Student parent no., or staff mobile" autocomplete="off" value="{{ prefill.contact if prefill else '' }}">
+            <label for="photo">Photo (optional, max ~6 MB)</label>
+            <input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif">
+            {% if editing and prefill and prefill.has_photo %}
+            <label class="inline-check">
+              <input type="checkbox" name="clear_photo" value="1" id="clear_photo">
+              <span>Remove current photo</span>
+            </label>
+            {% endif %}
+            <button type="submit">{% if editing %}Save changes{% else %}Save enrollment{% endif %}</button>
+            {% if editing %}
+            <a href="{{ cancel_list_url }}" class="btn secondary" style="width:100%; text-align:center;">Cancel edit</a>
+            {% endif %}
+          </form>
+        </section>
+      </div>
+    </div>
+
+    <section id="directory" class="card tab-panel {% if active_tab == 'directory' %}active{% endif %}" aria-labelledby="dir-heading">
+      <div class="dir-head">
+        <h2 id="dir-heading" style="margin:0;">Student &amp; teacher directory</h2>
+      </div>
+      <form method="get" action="{{ url_for('index') }}" class="toolbar">
+        <input type="hidden" name="tab" value="directory">
+        <input type="hidden" name="page" value="1">
+        <div class="grow">
+          <label for="q">Search</label>
+          <input id="q" name="q" type="search" value="{{ pagination.q }}" placeholder="ID, name, grade, phone, or EPC fragment" autocomplete="off">
+        </div>
+        <div>
+          <label for="per_page">Rows per page</label>
+          <select id="per_page" name="per_page" style="width:auto; min-width:5rem;">
+            {% for n in (25, 50, 100, 200) %}
+            <option value="{{ n }}" {% if pagination.per_page == n %}selected{% endif %}>{{ n }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button type="submit" class="secondary" style="width:auto;">Apply</button>
+      </form>
+
+      {% if pagination.total %}
+      <p class="dir-count">
+        Showing <strong>{{ enrollments|length }}</strong> of <strong>{{ pagination.total }}</strong>
+        {% if pagination.q %} matching <strong>{{ pagination.q }}</strong>{% endif %}
+        · Page <strong>{{ pagination.page }}</strong> / {{ pagination.total_pages }}
+      </p>
+      {% endif %}
+
+      <div class="table-scroll">
+        <div class="dir-grid-head">
+          <div class="dir-cell">Photo</div>
+          <div class="dir-cell">Role</div>
+          <div class="dir-cell">ID</div>
+          <div class="dir-cell">Name</div>
+          <div class="dir-cell">Grade / dept.</div>
+          <div class="dir-cell">Contact</div>
+          <div class="dir-cell">EPC</div>
+          <div class="dir-cell" style="text-align:right;">Actions</div>
+        </div>
+        <div class="dir-grid-body">
+          {% for e in enrollments %}
+          <div class="dir-grid-row">
+            <div class="dir-cell">
+              {% if e.photo_path %}
+              <img class="thumb" src="{{ url_for('enrollment_photo', epc_raw=e.epc) }}" alt="">
+              {% else %}<span class="hint">—</span>{% endif %}
+            </div>
+            <div class="dir-cell"><span class="role-pill">{{ e.person_role or 'student' }}</span></div>
+            <div class="dir-cell id-cell" title="{{ e.student_id }}"><strong>{{ e.student_id }}</strong></div>
+            <div class="dir-cell name-cell" title="{{ e.student_name or '—' }}">{{ e.student_name or '—' }}</div>
+            <div class="dir-cell" title="{{ e.grade or '—' }}">{{ e.grade or '—' }}</div>
+            <div class="dir-cell" title="{{ e.contact or '—' }}">{{ e.contact or '—' }}</div>
+            <div class="dir-cell epc">
+              <span class="epc-short" title="{{ e.epc }}">{{ e.epc }}</span>
+              <button type="button" class="secondary tiny clip-epc action-btn" data-epc="{{ e.epc }}" title="Copy full EPC" aria-label="Copy EPC">Copy</button>
+            </div>
+            <div class="dir-cell actions">
+              <button
+                type="button"
+                class="btn secondary open-edit-modal action-btn"
+                data-epc="{{ e.epc }}"
+                data-role="{{ e.person_role or 'student' }}"
+                data-student-id="{{ e.student_id }}"
+                data-student-name="{{ e.student_name }}"
+                data-grade="{{ e.grade }}"
+                data-contact="{{ e.contact }}"
+              >Edit</button>
+              <form method="post" action="{{ url_for('delete', epc=e.epc) }}" style="display:inline;" onsubmit="return confirm('Remove this enrollment?');">
+                <button type="submit" class="btn secondary action-btn">Remove</button>
+              </form>
+            </div>
+          </div>
+          {% else %}
+          <div class="dir-grid-row">
+            <div class="dir-cell hint" style="grid-column:1/-1; padding:0.7rem;">
+              {% if pagination.q %}No rows match this search.{% elif not pagination.total %}No enrollments yet — use the form above.{% else %}No rows on this page.{% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      {% if pagination.total_pages > 1 %}
+      <nav class="pagination" aria-label="Directory pages">
+        {% if pagination.prev_url %}
+        <a class="btn-page" href="{{ pagination.prev_url }}">Previous</a>
+        {% else %}
+        <span class="btn-page disabled">Previous</span>
+        {% endif %}
+        {% if pagination.next_url %}
+        <a class="btn-page" href="{{ pagination.next_url }}">Next</a>
+        {% else %}
+        <span class="btn-page disabled">Next</span>
+        {% endif %}
+        <span>Page {{ pagination.page }} / {{ pagination.total_pages }}</span>
+      </nav>
+      {% endif %}
+    </section>
+  </div>
+
+  <div id="editModalBackdrop" class="modal-backdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+      <div class="modal-head">
+        <h3 id="editModalTitle">Edit enrollment</h3>
+        <button type="button" class="modal-close" id="closeEditModalBtn">Close</button>
+      </div>
+      <form method="post" action="{{ url_for('enroll') }}">
+        <input type="hidden" name="return_tab" value="directory">
+        <input type="hidden" name="return_q" value="{{ list_query.get('q', '') }}">
+        <input type="hidden" name="return_page" value="{{ list_query.get('page', pagination.page) }}">
+        <input type="hidden" name="return_per_page" value="{{ list_query.get('per_page', pagination.per_page) }}">
+
+        <div class="modal-grid">
+          <div class="full">
+            <label>EPC</label>
+            <input id="modal_epc" name="epc" type="text" readonly>
+          </div>
+          <div class="full">
+            <fieldset style="border:1px solid var(--border); border-radius:6px; padding:0.5rem 0.65rem; margin:0;">
+              <legend style="font-size:0.75rem; color:var(--muted); padding:0 0.25rem;">Person type</legend>
+              <div style="display:flex; flex-wrap:wrap; gap:0.65rem 1rem; font-size:0.8125rem;">
+                <label class="inline-check" style="margin:0;"><input id="modal_role_student" type="radio" name="person_role" value="student"> Student</label>
+                <label class="inline-check" style="margin:0;"><input id="modal_role_teacher" type="radio" name="person_role" value="teacher"> Teacher</label>
+                <label class="inline-check" style="margin:0;"><input id="modal_role_staff" type="radio" name="person_role" value="staff"> Staff</label>
+              </div>
+            </fieldset>
+          </div>
+          <div>
+            <label>ID</label>
+            <input id="modal_student_id" name="student_id" type="text" required>
+          </div>
+          <div>
+            <label>Name</label>
+            <input id="modal_student_name" name="student_name" type="text">
+          </div>
+          <div>
+            <label>Grade / department</label>
+            <input id="modal_grade" name="grade" type="text">
+          </div>
+          <div>
+            <label>Contact</label>
+            <input id="modal_contact" name="contact" type="text">
+          </div>
+          <div class="full">
+            <button type="submit">Save changes</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      var display = document.getElementById('lastEpcDisplay');
+      var btn = document.getElementById('useEpcBtn');
+      var epcInput = document.getElementById('epc');
+      var pendingSelect = document.getElementById('pendingSelect');
+      var usePendingBtn = document.getElementById('usePendingBtn');
+      var pendingTbody = document.getElementById('pendingTbody');
+      var pendingCountLabel = document.getElementById('pendingCountLabel');
+      var pendingFilterInput = document.getElementById('pendingFilterInput');
+      var pendingHideAssigned = document.getElementById('pendingHideAssigned');
+
+      btn.onclick = function() {
+        var v = display.textContent.replace(/\s+/g, ' ').trim();
+        if (v && v !== '—') { epcInput.value = v; epcInput.focus(); }
+      };
+
+      usePendingBtn.onclick = function() {
+        if (!pendingSelect.value) return;
+        epcInput.value = pendingSelect.value;
+        epcInput.focus();
+        document.getElementById('form').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      };
+
+      function esc(s) {
+        return String(s || '').replace(/[&<>"']/g, function(c) {
+          return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
+        });
+      }
+
+      function filterPendingRows() {
+        var q = (pendingFilterInput && pendingFilterInput.value || '').toLowerCase().trim();
+        var hideAsg = pendingHideAssigned && pendingHideAssigned.checked;
+        pendingTbody.querySelectorAll('tr').forEach(function(tr) {
+          if (!tr.dataset.haystack) return;
+          var st = (tr.dataset.status || '').toLowerCase();
+          if (hideAsg && st === 'assigned') { tr.style.display = 'none'; return; }
+          if (!q) { tr.style.display = ''; return; }
+          tr.style.display = tr.dataset.haystack.indexOf(q) >= 0 ? '' : 'none';
+        });
+      }
+      if (pendingFilterInput) pendingFilterInput.addEventListener('input', filterPendingRows);
+      if (pendingHideAssigned) pendingHideAssigned.addEventListener('change', filterPendingRows);
+
+      pendingTbody.addEventListener('click', function(ev) {
+        var t = ev.target;
+        if (t && t.dataset && t.dataset.removeEpc) removePending(t.dataset.removeEpc);
+      });
+
+      window.removePending = function(epc) {
+        if (!epc) return;
+        if (!confirm('Remove this tag from the queue?')) return;
+        fetch('/api/pending_cards/delete', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({epc: epc})
+        }).then(function(r) { return r.json(); }).then(function(d) {
+          if (!d.ok) alert('Remove failed.');
+          refreshPending();
+        }).catch(function() { alert('Remove failed.'); });
+      };
+
+      function refreshPending() {
+        fetch('/api/pending_cards?include_assigned=1').then(function(r) { return r.json(); }).then(function(d) {
+          var rows = d.items || [];
+          var pendingOnly = rows.filter(function(x) { return (x.status || 'pending') === 'pending'; });
+          var currentValue = pendingSelect.value;
+          pendingCountLabel.textContent = pendingOnly.length + ' pending';
+          if (pendingOnly.length) {
+            usePendingBtn.style.display = 'inline-block';
+            pendingSelect.innerHTML = pendingOnly.map(function(x) {
+              return '<option value="' + esc(x.epc) + '">' + esc(x.tag_label) + ' — ' + esc(x.epc.substring(0, 20)) + '…</option>';
+            }).join('');
+            if (pendingOnly.some(function(x) { return x.epc === currentValue; })) pendingSelect.value = currentValue;
+          } else {
+            usePendingBtn.style.display = 'none';
+            pendingSelect.innerHTML = '<option value="">No pending tags</option>';
+          }
+          pendingTbody.innerHTML = rows.map(function(x) {
+            var asg = x.assigned_student_id || '—';
+            var hay = esc((x.tag_label + ' ' + x.epc + ' ' + (x.assigned_student_id || '')).toLowerCase());
+            return '<tr data-status="' + esc(x.status) + '" data-haystack="' + hay + '"><td>' + esc(x.tag_label) + '</td><td>' +
+              esc(x.status) + '</td><td class="epc" title="' + esc(x.epc) + '"><span class="epc-wrap">' + esc(x.epc) +
+              '</span></td><td>' + esc(asg) + '</td><td><button type="button" class="danger tiny" data-remove-epc="' +
+              esc(x.epc) + '">Remove</button></td></tr>';
+          }).join('');
+          if (!rows.length) {
+            pendingTbody.innerHTML = '<tr><td colspan="5" class="hint">No scanned tags yet.</td></tr>';
+          }
+          filterPendingRows();
+        }).catch(function() {});
+      }
+
+      function poll() {
+        fetch('/api/last_epc').then(function(r) { return r.json(); }).then(function(d) {
+          if (d.epc) {
+            display.textContent = d.epc;
+            btn.style.display = 'inline-block';
+          }
+        }).catch(function() {});
+        refreshPending();
+      }
+      setInterval(poll, 1500);
+      poll();
+
+      document.querySelectorAll('.clip-epc').forEach(function(b) {
+        b.addEventListener('click', function() {
+          var raw = b.getAttribute('data-epc') || '';
+          if (!raw) return;
+          navigator.clipboard.writeText(raw).then(function() {
+            b.textContent = 'Copied';
+            setTimeout(function() { b.textContent = 'Copy'; }, 1200);
+          }).catch(function() { alert(raw); });
+        });
+      });
+
+      var editBackdrop = document.getElementById('editModalBackdrop');
+      var closeEditBtn = document.getElementById('closeEditModalBtn');
+      function closeEditModal() {
+        if (!editBackdrop) return;
+        editBackdrop.classList.remove('open');
+        editBackdrop.setAttribute('aria-hidden', 'true');
+      }
+      function openEditModalFromBtn(btn) {
+        if (!editBackdrop || !btn) return;
+        document.getElementById('modal_epc').value = btn.getAttribute('data-epc') || '';
+        document.getElementById('modal_student_id').value = btn.getAttribute('data-student-id') || '';
+        document.getElementById('modal_student_name').value = btn.getAttribute('data-student-name') || '';
+        document.getElementById('modal_grade').value = btn.getAttribute('data-grade') || '';
+        document.getElementById('modal_contact').value = btn.getAttribute('data-contact') || '';
+        var role = (btn.getAttribute('data-role') || 'student').toLowerCase();
+        document.getElementById('modal_role_student').checked = role === 'student';
+        document.getElementById('modal_role_teacher').checked = role === 'teacher';
+        document.getElementById('modal_role_staff').checked = role === 'staff';
+        editBackdrop.classList.add('open');
+        editBackdrop.setAttribute('aria-hidden', 'false');
+      }
+      document.querySelectorAll('.open-edit-modal').forEach(function(btn) {
+        btn.addEventListener('click', function() { openEditModalFromBtn(btn); });
+      });
+      if (closeEditBtn) closeEditBtn.addEventListener('click', closeEditModal);
+      if (editBackdrop) {
+        editBackdrop.addEventListener('click', function(ev) {
+          if (ev.target === editBackdrop) closeEditModal();
+        });
+      }
+      document.addEventListener('keydown', function(ev) {
+        if (ev.key === 'Escape') closeEditModal();
+      });
+    })();
+  </script>
+</body>
+</html>

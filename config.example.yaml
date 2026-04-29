@@ -9,16 +9,100 @@ reader:
   baud_rate: 115200
   # Some readers use 9600 — check manual
   timeout_seconds: 1.0
+  # Shorter = Ctrl+C exits faster on Windows (serial read uses overlapped I/O)
+  # read_poll_seconds: 0.15
+  # Binary frames (no newlines): either fixed length + optional footer, or header..end marker.
+  # Variable length (e.g. 51–52 byte packets): header through first FEF8 inclusive
+  # binary_frame_header_hex: "E0F8FEFE"
+  # binary_frame_end_hex: "FEF8"
+  # binary_frame_max_length: 128
+  # Fixed length alternative:
+  # binary_frame_length: 28
+  # binary_frame_footer_hex: "FEF8"
+  # binary_frame_mask_byte_index: 25
 
-# 3–6 m range → same tag reported many times; collapse to one "tap"
-debounce_ms: 2000
+# 30-second cooldown per EPC to prevent rapid repeat taps from long-range readers.
+debounce_ms: 30000
 
 # Optional: POST each tap { "epc": "...", "student_id": "...", "ts": "..." }
 webhook_url: null
+
+# Optional: SMS when a given student_id taps — TCP to Serial-Ethernet Bridge (AT+CMGS flow)
+#
+# One modem: set host + port (one EthernetBridgeConnector: COM8 → TCP 5000).
+# Two modems: run TWO bridge apps (COM8→5000, COM9→5001), then use endpoints — StudentDetector
+# alternates 1st SMS→bridge1, 2nd→bridge2, 3rd→bridge1, …
+#
+# sms_bridge:
+#   host: "127.0.0.1"
+#   port: 5000
+#   min_seconds_between_sms: 8
+#   retry_base_seconds: 10
+#   retry_max_seconds: 300
+#   retry_max_attempts: 6
+#   same_message_cooldown_seconds: 900  # skip exact same SMS body to same phone within this window
+#   student_cooldown_seconds: 180  # queued and sent later in FIFO per student/phone
+#   daily_limit_per_phone: 30
+#   notify_student_id: "2024-001"
+#   notify_number: "09288334687"
+#   notify_message: "{name} ({student_id}) tapped at {time}"
+#   notify_templates:
+#     - "{name} ({student_id}) tapped at {time}."
+#     - "Tap recorded: {name} ({student_id}) at {time}."
+#
+# sms_bridge:
+#   endpoints:
+#     - host: "127.0.0.1"
+#       port: 5000
+#     - host: "127.0.0.1"
+#       port: 5001
+#   min_seconds_between_sms: 8
+#   retry_base_seconds: 10
+#   retry_max_seconds: 300
+#   retry_max_attempts: 6
+#   same_message_cooldown_seconds: 900  # skip exact same SMS body to same phone within this window
+#   student_cooldown_seconds: 180  # queued and sent later in FIFO per student/phone
+#   daily_limit_per_phone: 30
+#   use_arrived_left: true
+#   arrived_message: "Your child {name} ({student_id}) has ARRIVED at school at {time}."
+#   left_message: "Your child {name} ({student_id}) has LEFT school at {time}."
+#   arrived_templates:
+#     - "Your child {name} ({student_id}) has ARRIVED at school at {time}."
+#     - "{name} ({student_id}) is now IN school as of {time}."
+#   left_templates:
+#     - "Your child {name} ({student_id}) has LEFT school at {time}."
+#     - "{name} ({student_id}) is now OUT of school as of {time}."
+#   # Enroll UI / enroll.py: set person_role to teacher or staff — tap SMS goes here (not parent contact).
+#   management_phones: "09171234567,09281234567"
+#   management_arrived_message: "[Attendance] {role} {name} (ID {student_id}) arrived at {time}."
+#   management_left_message: "[Attendance] {role} {name} (ID {student_id}) left at {time}."
+#   management_notify_message: "[Attendance] {role} {name} (ID {student_id}) recorded at {time}."
 # webhook_url: "https://your-server.com/rfid-tap"
 
 # SQLite paths (created automatically)
 database_path: "data/studentdetector.db"
 
-# Raw log file when using --raw-log (helps reverse-engineer protocol)
-raw_log_path: "captures/raw.log"
+# Raw log: only set when debugging (otherwise every run appends and the file grows huge)
+# raw_log_path: "captures/raw.log"
+# Or use CLI only: python reader_service.py --raw-log-hex captures\debug.hex
+raw_log_path: null
+
+# Client scanner app (separate app for scanner PC):
+# - Run server enroll UI on server PC
+# - Run client_scanner.py on client PC connected to UHF reader
+# - Each scan is pushed to server queue and labeled tag1/tag2/tag3...
+client_scanner:
+  enabled: false
+  server_base_url: "http://127.0.0.1:5050"
+  debounce_ms: 1200
+  skip_known_cards: true   # once queued, ignore repeated reads until app restart
+  # Optional override for client-side reader settings.
+  # If omitted, client_scanner uses top-level reader settings above.
+  # reader:
+  #   serial_port: "COM6"
+  #   baud_rate: 115200
+  #   timeout_seconds: 0.2
+  #   binary_frame_header_hex: "E0F8FEFE"
+  #   binary_frame_length: 27
+  #   binary_frame_mask_tail_bytes: 4
+  #   binary_frame_mask_byte_indices: [20]  # optional unstable bytes to zero
