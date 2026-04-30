@@ -23,6 +23,11 @@ reader:
 
 # 30-second cooldown per EPC to prevent rapid repeat taps from long-range readers.
 debounce_ms: 30000
+# Optional daily reset for EPC debounce memory.
+# Example below resets all EPC cooldowns every day at 04:00 local time.
+# daily_cooldown_reset:
+#   enabled: true
+#   time: "04:00"
 
 # Optional: POST each tap { "epc": "...", "student_id": "...", "ts": "..." }
 webhook_url: null

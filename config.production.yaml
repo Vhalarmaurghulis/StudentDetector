@@ -10,6 +10,9 @@ reader:
   binary_frame_mask_tail_bytes: 4
 
 debounce_ms: 3600000
+daily_cooldown_reset:
+  enabled: true
+  time: "04:00"
 webhook_url: "http://192.168.1.12:5051/tap"
 database_path: "data/studentdetector.db"
 enroll_ui_url: "http://192.168.1.110:5050"

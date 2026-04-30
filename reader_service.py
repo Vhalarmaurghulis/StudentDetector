@@ -387,6 +387,22 @@ class ReaderService:
         self._binary_max_len = int(self.reader_cfg.get("binary_frame_max_length") or 128)
         self._binary_fixed_len = int(self.reader_cfg.get("binary_frame_fixed_length") or 52)
         self.debounce_ms = int(config.get("debounce_ms", 2000))
+        daily_reset_cfg = config.get("daily_cooldown_reset") or {}
+        self._daily_cooldown_reset_enabled = bool(daily_reset_cfg.get("enabled", False))
+        reset_time_raw = str(daily_reset_cfg.get("time") or "04:00").strip()
+        self._daily_cooldown_reset_time = reset_time_raw
+        self._daily_cooldown_reset_hour = 4
+        self._daily_cooldown_reset_minute = 0
+        try:
+            hh_str, mm_str = reset_time_raw.split(":", 1)
+            hh = int(hh_str)
+            mm = int(mm_str)
+            if 0 <= hh <= 23 and 0 <= mm <= 59:
+                self._daily_cooldown_reset_hour = hh
+                self._daily_cooldown_reset_minute = mm
+        except Exception:
+            pass
+        self._daily_cooldown_reset_marker: str | None = None
         self.webhook_url = config.get("webhook_url")
         self._enroll_ui_url = (config.get("enroll_ui_url") or "").strip() or None
         db_path = config.get("database_path", "data/studentdetector.db")
@@ -473,6 +489,36 @@ class ReaderService:
                 f"{self._sms_bridge_endpoints}",
                 flush=True,
             )
+        if self._daily_cooldown_reset_enabled:
+            print(
+                f"[DEBOUNCE] daily cooldown auto-reset enabled at "
+                f"{self._daily_cooldown_reset_hour:02d}:{self._daily_cooldown_reset_minute:02d}",
+                flush=True,
+            )
+
+    def _maybe_daily_cooldown_reset(self) -> None:
+        if not self._daily_cooldown_reset_enabled:
+            return
+        now_local = datetime.now()
+        today = now_local.date()
+        reset_hh = self._daily_cooldown_reset_hour
+        reset_mm = self._daily_cooldown_reset_minute
+        # Marker changes once per reset window:
+        # before 04:00 -> previous date marker, after 04:00 -> today marker.
+        if (now_local.hour, now_local.minute) >= (reset_hh, reset_mm):
+            marker = today.isoformat()
+        else:
+            marker = (today - timedelta(days=1)).isoformat()
+        if marker == self._daily_cooldown_reset_marker:
+            return
+        cleared = len(self._epc_last_seen_ms)
+        self._epc_last_seen_ms.clear()
+        self._daily_cooldown_reset_marker = marker
+        print(
+            f"[DEBOUNCE] daily reset @ {reset_hh:02d}:{reset_mm:02d} "
+            f"cleared {cleared} EPC cooldown(s)",
+            flush=True,
+        )
 
     def set_ingest_paused(self, paused: bool) -> None:
         with self._ingest_pause_lock:
@@ -486,6 +532,7 @@ class ReaderService:
         """Single entry point for any interface (serial, SDK, mock)."""
         if self.is_ingest_paused():
             return None
+        self._maybe_daily_cooldown_reset()
         epc = epc.strip().upper()
         now = time.monotonic() * 1000
         last_seen = self._epc_last_seen_ms.get(epc)

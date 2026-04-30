@@ -279,23 +279,25 @@ class Storage:
             for r in rows
         ]
 
-    def _next_pending_tag_label(self, conn: sqlite3.Connection) -> str:
-        row = conn.execute(
-            """
-            SELECT tag_label FROM pending_cards
-            WHERE tag_label LIKE 'tag%'
-            ORDER BY CAST(SUBSTR(tag_label, 4) AS INTEGER) DESC
-            LIMIT 1
-            """
-        ).fetchone()
-        if not row or not row[0]:
-            return "tag1"
-        label = str(row[0]).strip().lower()
-        try:
-            n = int(label[3:])
-            return f"tag{n + 1}"
-        except (ValueError, IndexError):
-            return "tag1"
+    def _friendly_pending_label(self, conn: sqlite3.Connection, epc: str) -> str:
+        """
+        Human-friendly stable label for a new unassigned EPC.
+        Same card always shows the same name until enrolled (e.g. NEW-00861E00780000).
+        """
+        epc = epc.strip().upper()
+        tail_len = min(14, max(6, len(epc)))
+        tail = epc[-tail_len:] if epc else "UNKNOWN"
+        base = f"NEW-{tail}"
+        label = base
+        n = 0
+        while True:
+            row = conn.execute(
+                "SELECT 1 FROM pending_cards WHERE tag_label = ?", (label,)
+            ).fetchone()
+            if not row:
+                return label
+            n += 1
+            label = f"{base}-{n}"
 
     def add_pending_card(self, epc: str) -> dict:
         epc = epc.strip().upper()
@@ -316,7 +318,7 @@ class Storage:
                     "created_at": existing[4],
                     "assigned_at": existing[5] or "",
                 }
-            tag_label = self._next_pending_tag_label(conn)
+            tag_label = self._friendly_pending_label(conn, epc)
             now = utc_now_iso()
             conn.execute(
                 """INSERT INTO pending_cards (epc, tag_label, status, created_at)
@@ -339,7 +341,7 @@ class Storage:
                 f"""SELECT epc, tag_label, status, assigned_student_id, created_at, assigned_at
                     FROM pending_cards
                     {where}
-                    ORDER BY CAST(SUBSTR(tag_label, 4) AS INTEGER) ASC
+                    ORDER BY datetime(created_at) ASC, epc ASC
                     LIMIT ?""",
                 (limit,),
             ).fetchall()
