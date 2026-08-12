@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14253d">
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <title>Day Control — Batangas Christian School</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='bcs_theme.css') }}?v=2">
+  <style>
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .tabs { display: flex; gap: 0.35rem; margin-top: 1rem; background: var(--white); border: 1px solid var(--line); border-radius: 999px; padding: 0.35rem; box-shadow: var(--shadow); }
+    .tab-btn { flex: 1; border: 0; border-radius: 999px; background: transparent; color: var(--muted); padding: 0.7rem 1rem; font: inherit; font-weight: 700; cursor: pointer; }
+    .tab-btn.active { background: var(--navy); color: #fff; }
+    .panel { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.1rem 1.15rem; margin-top: 1rem; box-shadow: var(--shadow); }
+    .panel h2 { margin: 0 0 0.45rem; font-size: 1.05rem; color: var(--navy); }
+    .hint { color: var(--muted); font-size: 0.85rem; margin: 0 0 0.75rem; }
+    .flow-box { background: linear-gradient(135deg, rgba(15,122,90,.08), rgba(184,146,42,.1)); border: 1px solid rgba(184,146,42,.28); color: var(--navy-mid); padding: 0.75rem 0.9rem; border-radius: var(--radius-sm); font-size: 0.88rem; margin-top: 1rem; }
+    .warn-box { background: var(--warn-soft); border: 1px solid #f0e2b8; color: #92400e; padding: 0.75rem 0.9rem; border-radius: var(--radius-sm); font-size: 0.88rem; margin-top: 1rem; }
+    .flash { background: var(--ok-soft); border: 1px solid #86efac; color: var(--ok); padding: 0.75rem 0.9rem; border-radius: var(--radius-sm); font-size: 0.9rem; margin-top: 1rem; font-weight: 600; }
+    .row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+    .badge { display: inline-block; font-size: 0.7rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: 999px; }
+    .badge.ok { background: var(--ok-soft); color: var(--ok); border: 1px solid #86efac; }
+    .badge.off { background: var(--err-soft); color: var(--err); border: 1px solid #fecaca; }
+    .badge.info { background: var(--soft); color: var(--navy-mid); border: 1px solid #dbe4ef; }
+    .class-list { display: flex; flex-direction: column; gap: 0.55rem; margin-top: 0.5rem; }
+    .class-row { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; justify-content: space-between; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0.8rem 0.9rem; }
+    .class-row .name { font-weight: 700; color: var(--navy); }
+    .class-row .meta { color: var(--muted); font-size: 0.82rem; margin-top: 0.2rem; }
+    .msg { margin-top: 0.65rem; font-size: 0.88rem; padding: 0.55rem 0.7rem; border-radius: var(--radius-sm); display: none; }
+    .msg.show { display: block; }
+    .msg.ok { background: var(--ok-soft); color: var(--ok); }
+    .msg.err { background: var(--err-soft); color: var(--err); }
+    .msg.info { background: var(--soft); color: var(--navy-mid); }
+    details.advanced { margin-top: 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); padding: 0.5rem 0.95rem 0.95rem; box-shadow: var(--shadow); }
+    details.advanced summary { cursor: pointer; color: var(--muted); font-weight: 600; padding: 0.4rem 0; }
+    form.inline { display: inline; margin: 0; }
+  </style>
+</head>
+<body class="bcs-app">
+  {% set st = initial_state or {} %}
+  {% set classes = st.classes or [] %}
+  {% set students_on = st.students_can_out %}
+  {% set staff_on = st.staff_can_out %}
+  <header class="bcs-top">
+    <div class="bcs-top-inner">
+      <a class="bcs-brand" href="https://bcs-edu.com/" target="_blank" rel="noopener">
+        <img class="bcs-brand-logo" src="{{ url_for('static', filename='bcs-logo.png') }}" alt="Batangas Christian School">
+        <div class="bcs-brand-text">
+          <div class="bcs-brand-name">Batangas Christian School</div>
+          <div class="bcs-brand-tag">Gate attendance · Day Control</div>
+        </div>
+      </a>
+      <nav class="bcs-nav">
+        <a href="{{ classic_enroll_url }}">Enroll UI</a>
+        <a href="{{ gate_monitor_url }}">Gate monitor</a>
+        {% if auth_enabled and auth_user %}
+        <a href="{{ url_for('logout') }}">Log out</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  <div class="bcs-wrap">
+    <h1 class="bcs-page-title">Day Control</h1>
+    <p class="bcs-page-sub">Morning IN for everyone. Unlock OUT when a class or staff may leave — works even if they never tapped IN.</p>
+
+    <div class="flow-box">
+      Tap IN → SMS · Unlock OUT here (all / class / one person) → Tap OUT → SMS
+      · If someone never tapped IN but Allow OUT is on, their next tap is still recorded as OUT + SMS
+    </div>
+    {% if flash_message %}
+    <div class="flash">{{ flash_message }}</div>
+    {% endif %}
+    {% if (st.attendance_flow or attendance_flow) != 'class_gated' %}
+    <div class="warn-box">Config is not class_gated yet. Restart Enroll UI with production config.</div>
+    {% endif %}
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" id="tabStudents" data-tab="students">Students</button>
+      <button type="button" class="tab-btn" id="tabStaff" data-tab="staff">Teachers / Staff</button>
+    </div>
+
+    <section class="tab-panel active" id="panelStudents">
+      <div class="panel">
+        <h2>Allow all students OUT</h2>
+        <p class="hint">Unlocks <strong>every student</strong> to tap OUT (does not affect teachers/staff). Also works for students who never tapped IN today.</p>
+        <div class="row">
+          {% if students_on %}
+          <span class="badge ok">ALL STUDENTS CAN OUT</span>
+          {% else %}
+          <span class="badge info">STUDENTS IN ONLY</span>
+          {% endif %}
+          <form class="inline" method="post" action="{{ url_for('day_control_students_out_form') }}" onsubmit="return confirm('Allow ALL students to tap OUT?');">
+            <input type="hidden" name="enabled" value="1">
+            <button type="submit" class="ok" {% if students_on %}disabled{% endif %}>Allow all students OUT</button>
+          </form>
+          <form class="inline" method="post" action="{{ url_for('day_control_students_out_form') }}">
+            <input type="hidden" name="enabled" value="0">
+            <button type="submit" class="danger-outline" {% if not students_on %}disabled{% endif %}>Lock all students OUT</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Allow one class OUT</h2>
+        <p class="hint">Only that class may leave (including students who never tapped IN). Parents get SMS when the student scans.</p>
+        <div class="row" style="margin-bottom:0.5rem;">
+          <form class="inline" method="post" action="{{ url_for('day_control_backfill_form') }}" onsubmit="return confirm('Match enrolled students to portal classes by Student ID? May take a minute.');">
+            <button type="submit">Match students to classes</button>
+          </form>
+          <a class="btn" href="{{ url_for('day_control_page') }}" style="display:inline-flex;align-items:center;padding:0.55rem 0.9rem;border:1px solid var(--line);border-radius:var(--radius-sm);text-decoration:none;color:var(--navy);font-weight:600;">Refresh</a>
+        </div>
+        <div class="class-list" id="classList">
+          {% if classes %}
+            {% for c in classes %}
+            <div class="class-row">
+              <div>
+                <div class="name">{{ c.label or c.name }}</div>
+                <div class="meta">
+                  RFID enrolled: {{ c.enrolled or 0 }}
+                  · IN today: {{ c.in_today or 0 }}
+                  · OUT today: {{ c.out_today or 0 }}
+                  {% if c.can_out %}
+                  · <span class="badge ok">CAN OUT</span>
+                  {% else %}
+                  · <span class="badge info">IN only</span>
+                  {% endif %}
+                </div>
+                {% if c.can_out and (c.enrolled or 0) <= 0 %}
+                <div class="meta" style="color:#92400e;margin-top:0.35rem;">No RFID tags linked — Match students to classes first.</div>
+                {% endif %}
+              </div>
+              {% if c.can_out %}
+              <form class="inline" method="post" action="{{ url_for('day_control_class_out_form') }}">
+                <input type="hidden" name="class_id" value="{{ c.class_id }}">
+                <input type="hidden" name="enabled" value="0">
+                <button type="submit" class="danger-outline">Lock OUT</button>
+              </form>
+              {% else %}
+              <form class="inline" method="post" action="{{ url_for('day_control_class_out_form') }}" onsubmit="return confirm('Allow this class to tap OUT?');">
+                <input type="hidden" name="class_id" value="{{ c.class_id }}">
+                <input type="hidden" name="class_code" value="{{ c.code or '' }}">
+                <input type="hidden" name="class_name" value="{{ c.name or '' }}">
+                <input type="hidden" name="enabled" value="1">
+                <button type="submit" class="ok">Allow OUT</button>
+              </form>
+              {% endif %}
+            </div>
+            {% endfor %}
+            {% if st.enrolled_without_class %}
+            <div class="hint">{{ st.enrolled_without_class }} enrolled student(s) have no class yet.</div>
+            {% endif %}
+          {% else %}
+            <div class="hint">{{ st.portal_message or 'No classes found. Click Match students to classes, or use Bulk Enroll.' }}</div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>One student OUT early (sick / go home)</h2>
+        <p class="hint">Search still uses the live API — if Search fails, use Allow all / class OUT above (works without JavaScript).</p>
+        <div class="row">
+          <input id="earlySearchStudent" type="search" placeholder="Student name or ID…" style="flex:1; min-width:200px;">
+          <button type="button" id="btnEarlySearchStudent">Search</button>
+        </div>
+        <div id="earlyMsgStudent" class="msg"></div>
+        <div class="class-list" id="earlyResultsStudent"></div>
+        <h2 style="font-size:0.95rem; margin-top:1rem;">Students allowed to leave early</h2>
+        <div class="class-list" id="earlyActiveStudent">
+          {% for p in (st.early_out or []) if (p.person_role or 'student')|lower == 'student' %}
+            <div class="class-row">
+              <div>
+                <div class="name">{{ p.student_name or p.student_id }} <span class="badge ok">EARLY OUT</span></div>
+                <div class="meta">{{ p.student_id }} · {{ p.reason or '' }}</div>
+              </div>
+              <form class="inline" method="post" action="{{ url_for('day_control_person_out_form') }}">
+                <input type="hidden" name="epc" value="{{ p.epc }}">
+                <input type="hidden" name="enabled" value="0">
+                <button type="submit" class="danger-outline">Lock</button>
+              </form>
+            </div>
+          {% else %}
+            <div class="hint">None right now.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="panelStaff">
+      <div class="panel">
+        <h2>Allow all teachers / staff OUT</h2>
+        <p class="hint">Unlocks <strong>all teachers and staff only</strong> (does not affect students).</p>
+        <div class="row">
+          {% if staff_on %}
+          <span class="badge ok">ALL CAN OUT</span>
+          {% else %}
+          <span class="badge info">IN ONLY</span>
+          {% endif %}
+          <form class="inline" method="post" action="{{ url_for('day_control_staff_out_form') }}" onsubmit="return confirm('Allow ALL teachers/staff to tap OUT?');">
+            <input type="hidden" name="enabled" value="1">
+            <button type="submit" class="ok" {% if staff_on %}disabled{% endif %}>Allow all teachers/staff OUT</button>
+          </form>
+          <form class="inline" method="post" action="{{ url_for('day_control_staff_out_form') }}">
+            <input type="hidden" name="enabled" value="0">
+            <button type="submit" class="danger-outline" {% if not staff_on %}disabled{% endif %}>Lock all teachers/staff OUT</button>
+          </form>
+        </div>
+        <div class="class-list" style="margin-top:0.75rem;">
+          {% for p in (st.staff or []) %}
+          <div class="class-row">
+            <div>
+              <div class="name">{{ p.student_name or p.student_id }} <span class="badge info">{{ p.person_role }}</span></div>
+              <div class="meta">{{ p.student_id }} · {% if p.today_event == 'arrived' %}IN today{% elif p.today_event == 'left' %}OUT today{% else %}no tap yet{% endif %}{% if p.early_out %} · <span class="badge ok">EARLY OUT</span>{% endif %}</div>
+            </div>
+            {% if p.early_out %}
+            <form class="inline" method="post" action="{{ url_for('day_control_person_out_form') }}">
+              <input type="hidden" name="epc" value="{{ p.epc }}">
+              <input type="hidden" name="enabled" value="0">
+              <button type="submit" class="danger-outline">Lock early OUT</button>
+            </form>
+            {% else %}
+            <form class="inline" method="post" action="{{ url_for('day_control_person_out_form') }}">
+              <input type="hidden" name="epc" value="{{ p.epc }}">
+              <input type="hidden" name="enabled" value="1">
+              <input type="hidden" name="reason" value="early/half-day">
+              <button type="submit" class="ok">Allow early OUT</button>
+            </form>
+            {% endif %}
+          </div>
+          {% else %}
+          <div class="hint">No enrolled teachers/staff yet.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+
+    <details class="advanced">
+      <summary>Scanner &amp; double-scan settings</summary>
+      <p class="hint" style="margin-top:0.5rem;">Use Gate monitor for pause / debounce if needed. This page focuses on Allow OUT.</p>
+    </details>
+
+    <p class="bcs-footer-note">
+      Batangas Christian School · <a href="https://bcs-edu.com/" target="_blank" rel="noopener">bcs-edu.com</a>
+      · {{ classes|length }} class(es) loaded from RFID database
+    </p>
+  </div>
+
+  <script>
+  (function () {
+    document.querySelectorAll('.tab-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var tab = btn.getAttribute('data-tab');
+        document.querySelectorAll('.tab-btn').forEach(function (b) {
+          b.classList.toggle('active', b.getAttribute('data-tab') === tab);
+        });
+        document.getElementById('panelStudents').classList.toggle('active', tab === 'students');
+        document.getElementById('panelStaff').classList.toggle('active', tab === 'staff');
+      });
+    });
+    var searchBtn = document.getElementById('btnEarlySearchStudent');
+    var searchInput = document.getElementById('earlySearchStudent');
+    if (searchBtn && searchInput) {
+      searchBtn.addEventListener('click', function () {
+        var q = (searchInput.value || '').trim();
+        var box = document.getElementById('earlyResultsStudent');
+        var msg = document.getElementById('earlyMsgStudent');
+        if (!q) { if (msg) { msg.textContent = 'Type a name or ID'; msg.className = 'msg show err'; } return; }
+        if (msg) { msg.textContent = 'Searching…'; msg.className = 'msg show info'; }
+        fetch('/api/day-control/people-search?q=' + encodeURIComponent(q), { credentials: 'same-origin' })
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            var results = (data.results || []).filter(function (p) {
+              return (p.person_role || 'student').toLowerCase() === 'student';
+            });
+            if (!results.length) {
+              box.innerHTML = '<div class="hint">No matches.</div>';
+              if (msg) { msg.textContent = 'No matches'; msg.className = 'msg show info'; }
+              return;
+            }
+            if (msg) { msg.textContent = results.length + ' match(es)'; msg.className = 'msg show ok'; }
+            box.innerHTML = results.map(function (p) {
+              return '<div class="class-row"><div><div class="name">' + (p.student_name || p.student_id) +
+                '</div><div class="meta">' + (p.student_id || '') + '</div></div>' +
+                '<form class="inline" method="post" action="/day-control/person-out">' +
+                '<input type="hidden" name="epc" value="' + (p.epc || '') + '">' +
+                '<input type="hidden" name="enabled" value="1">' +
+                '<input type="hidden" name="reason" value="sick/go home">' +
+                '<button type="submit" class="ok">Allow leave early</button></form></div>';
+            }).join('');
+          })
+          .catch(function (e) {
+            if (msg) { msg.textContent = String(e); msg.className = 'msg show err'; }
+          });
+      });
+    }
+  })();
+  </script>
+</body>
+</html>

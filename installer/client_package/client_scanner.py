@@ -7,6 +7,7 @@ Client scanner app:
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
 import time
@@ -49,6 +50,7 @@ def _parse_fixed_binary_frames(
     frame_len: int,
     mask_tail_bytes: int,
     mask_indices: list[int] | None = None,
+    debug_frames: list[tuple[str, str]] | None = None,
 ) -> tuple[list[str], bytes]:
     out: list[str] = []
     if not header or frame_len < len(header):
@@ -63,6 +65,7 @@ def _parse_fixed_binary_frames(
             buffer = buffer[idx:]
             break
         frame = bytearray(buffer[idx : idx + frame_len])
+        raw_hex = bytes(frame).hex().upper()
         if mask_tail_bytes > 0:
             for i in range(max(0, len(frame) - mask_tail_bytes), len(frame)):
                 frame[i] = 0
@@ -70,8 +73,88 @@ def _parse_fixed_binary_frames(
             for i in mask_indices:
                 if 0 <= i < len(frame):
                     frame[i] = 0
-        out.append(bytes(frame).hex().upper())
+        masked_hex = bytes(frame).hex().upper()
+        out.append(masked_hex)
+        if debug_frames is not None:
+            debug_frames.append((raw_hex, masked_hex))
         buffer = buffer[idx + frame_len :]
+    return out, buffer
+
+
+_MM_RCP_HDR = b"\xcc\xff\xff"
+_MM_RCP_INV_CMD = 0x20
+# Cap serial buffer so stale bytes cannot be re-parsed forever.
+_MAX_SERIAL_BUFFER_BYTES = 8192
+
+
+def _cap_serial_buffer(buffer: bytes, max_len: int = _MAX_SERIAL_BUFFER_BYTES) -> bytes:
+    if len(buffer) <= max_len:
+        return buffer
+    return buffer[-max_len:]
+
+
+def _extract_epcs_mm_rcp_qb0a_inventory(buffer: bytes, epc_len: int) -> tuple[list[str], bytes]:
+    """Parse QB0A / RFIDDemo «RCP AUTO» inventory lines: CC FF FF 20 … <EPC>.
+
+    Returns (epcs, remaining_buffer). Consumes bytes through each matched inventory
+    packet so old serial data is not re-posted on every read()."""
+
+    out: list[str] = []
+    if epc_len < 4 or epc_len > 32 or len(buffer) < 15:
+        return out, buffer
+    hdr = _MM_RCP_HDR
+    seen: set[str] = set()
+    off = 0
+    consumed_through = 0
+    while True:
+        i = buffer.find(hdr, off)
+        if i < 0:
+            break
+        payload = buffer[i + len(hdr) :]
+        need = 6 + epc_len
+        if (
+            len(payload) >= need
+            and payload[0] == _MM_RCP_INV_CMD
+            and payload[1] == 0x05
+            and payload[2] == 0x10
+            and payload[3] == 0x00
+            and payload[4] == 0x30
+            and payload[5] == 0x00
+        ):
+            epc = payload[6 : 6 + epc_len]
+            hx = epc.hex().upper()
+            if hx not in seen:
+                seen.add(hx)
+                out.append(hx)
+            packet_end = i + len(hdr) + need
+            consumed_through = max(consumed_through, packet_end)
+            off = packet_end
+        else:
+            off = i + 1
+    if consumed_through > 0:
+        buffer = buffer[consumed_through:]
+    return out, buffer
+
+
+def _extract_epcs_mm_rcp_e280_windows(buffer: bytes, epc_len: int) -> tuple[list[str], bytes]:
+    """Legacy: scan every E2 80… window. Can emit multiple EPCs per reply — prefer strict mode."""
+
+    out: list[str] = []
+    if epc_len < 4 or epc_len > 64 or len(buffer) < epc_len:
+        return out, buffer
+    needle = b"\xe2\x80"
+    offset = 0
+    consumed_through = 0
+    while True:
+        idx = buffer.find(needle, offset)
+        if idx < 0:
+            break
+        if idx + epc_len <= len(buffer):
+            out.append(buffer[idx : idx + epc_len].hex().upper())
+            consumed_through = max(consumed_through, idx + epc_len)
+        offset = idx + len(needle)
+    if consumed_through > 0:
+        buffer = buffer[consumed_through:]
     return out, buffer
 
 
@@ -89,6 +172,74 @@ def _list_serial_ports() -> list[str]:
         return [p.device for p in list_ports.comports()]
     except Exception:
         return []
+
+
+def _auto_pick_reader_port() -> str | None:
+    """Pick a likely RFID USB-serial port when config says AUTO."""
+    if serial is None:
+        return None
+    try:
+        from serial.tools import list_ports  # type: ignore
+
+        ports = list(list_ports.comports())
+    except Exception:
+        return None
+    if not ports:
+        return None
+    if len(ports) == 1:
+        d = ports[0].device
+        print(f"[AUTO] One serial port: {d} — using it.", flush=True)
+        return d
+
+    keywords = (
+        "usb",
+        "ch340",
+        "cp210",
+        "ftdi",
+        "silicon",
+        "pl2303",
+        "serial",
+        "converter",
+        "uart",
+    )
+    lines = []
+    scored: list[tuple[int, str, str]] = []
+    for p in ports:
+        blob = f"{p.description or ''} {p.hwid or ''}".lower()
+        score = sum(1 for k in keywords if k in blob)
+        scored.append((score, p.device, p.description or ""))
+        lines.append(f"  {p.device} — {p.description or '(no description)'}")
+    print("[AUTO] Multiple COM ports:\n" + "\n".join(lines), flush=True)
+    scored.sort(key=lambda t: (-t[0], t[1]))
+    best_score, best_dev, best_desc = scored[0]
+    if best_score > 0:
+        print(
+            f"[AUTO] Chose {best_dev} (USB/serial heuristic; score={best_score}). "
+            f"If wrong, set env STUDENTDETECTOR_SERIAL_PORT or edit YAML serial_port.",
+            flush=True,
+        )
+        return best_dev
+    print(
+        f"[AUTO] No USB heuristic match; using first port {ports[0].device}. "
+        "Set STUDENTDETECTOR_SERIAL_PORT to override.",
+        flush=True,
+    )
+    return ports[0].device
+
+
+def _resolve_serial_port(reader_cfg: dict) -> str:
+    env = (os.environ.get("STUDENTDETECTOR_SERIAL_PORT") or "").strip()
+    if env:
+        print(f"[CONFIG] Using serial port from env STUDENTDETECTOR_SERIAL_PORT={env}", flush=True)
+        return env
+    raw = reader_cfg.get("serial_port", "COM6")
+    if isinstance(raw, str) and raw.strip().upper() == "AUTO":
+        picked = _auto_pick_reader_port()
+        if picked:
+            return picked
+        print("[ERROR] serial_port=AUTO but no serial ports were found.", file=sys.stderr)
+        sys.exit(1)
+    return str(raw).strip() or "COM6"
 
 
 def _format_scanner_open_error(port: str, err: Exception) -> str:
@@ -170,7 +321,7 @@ def run_client(config: dict):
         print("Missing client_scanner.server_base_url in config.yaml", file=sys.stderr)
         sys.exit(1)
 
-    port = reader_cfg.get("serial_port", "COM6")
+    port = _resolve_serial_port(reader_cfg)
     baud = int(reader_cfg.get("baud_rate", 115200))
     timeout = float(reader_cfg.get("timeout_seconds", 0.2))
     debounce_ms = int(client_cfg.get("debounce_ms", 1200))
@@ -180,11 +331,47 @@ def run_client(config: dict):
     mask_tail = int(reader_cfg.get("binary_frame_mask_tail_bytes") or 0)
     mask_indices_raw = reader_cfg.get("binary_frame_mask_byte_indices")
     mask_indices = [int(x) for x in mask_indices_raw] if isinstance(mask_indices_raw, list) else []
+    mm_rcp_e280 = bool(reader_cfg.get("mm_rcp_pick_e280_12byte_epcs", False))
+    mm_rcp_epc_len = int(reader_cfg.get("mm_rcp_epc_length_bytes") or 12)
+    mm_rcp_mode = (reader_cfg.get("mm_rcp_epc_extraction_mode") or "strict").strip().lower()
+    if mm_rcp_mode not in ("strict", "slide"):
+        mm_rcp_mode = "strict"
+    debug_frames_enabled = bool(client_cfg.get("debug_frames", False))
+    debug_max_lines = int(client_cfg.get("debug_max_lines", 20))
+    debug_lines_left = max(0, debug_max_lines)
+    test_mode = bool(client_cfg.get("test_mode", False))
+    test_expected_events = int(client_cfg.get("test_expected_events", 10))
+    test_event_count = 0
     # Keep disabled by default so repeated taps keep flowing without restarting scanner.
     skip_known = bool(client_cfg.get("skip_known_cards", False))
 
     print(f"Client scanner opening {port} @ {baud}")
     print(f"Server queue endpoint: {server_base_url.rstrip('/')}/api/pending_scan")
+    if debug_frames_enabled:
+        print(
+            "[DEBUG] Frame debug enabled. Printing raw/masked frame hex for "
+            f"up to {debug_lines_left} frames.",
+            flush=True,
+        )
+    if test_mode:
+        print(
+            "[TEST] Test mode enabled. Keep only 2 cards near reader. "
+            f"Expected events: {test_expected_events}.",
+            flush=True,
+        )
+    if mm_rcp_e280:
+        if mm_rcp_mode == "slide":
+            print(
+                f"[INFO] MM RCP EPC extractor: slide mode (E2 80 windows, {mm_rcp_epc_len} bytes "
+                "(may hallucinate multiple EPCs per tap).",
+                flush=True,
+            )
+        else:
+            print(
+                f"[INFO] MM RCP EPC extractor: strict QB0A inventory packets (cmd 0x20, "
+                f"{mm_rcp_epc_len}-byte EPC).",
+                flush=True,
+            )
     server_ok, server_msg = _check_server_ready(server_base_url)
     if server_ok:
         print(f"[SERVER] {server_msg}", flush=True)
@@ -203,7 +390,11 @@ def run_client(config: dict):
         while True:
             try:
                 ser = serial.Serial(port, baud, timeout=timeout)
-                print(f"[INFO] serial connected: {port} @ {baud}", flush=True)
+                try:
+                    ser.reset_input_buffer()
+                except Exception:
+                    pass
+                print(f"[INFO] serial connected: {port} @ {baud} (input buffer flushed)", flush=True)
                 scanner_connected = True
             except Exception as e:
                 print(_format_scanner_open_error(port, e), file=sys.stderr, flush=True)
@@ -232,7 +423,9 @@ def run_client(config: dict):
                         continue
                     last_data_at = time.monotonic()
                     buffer += chunk
+                    buf_len_before_parse = len(buffer)
                     epcs: list[str] = []
+                    parsed_debug_frames: list[tuple[str, str]] = []
                     if binary_header and binary_len > 0:
                         epcs, buffer = _parse_fixed_binary_frames(
                             buffer,
@@ -240,16 +433,52 @@ def run_client(config: dict):
                             binary_len,
                             mask_tail,
                             mask_indices=mask_indices,
+                            debug_frames=parsed_debug_frames if debug_frames_enabled else None,
                         )
-                    while b"\n" in buffer or b"\r" in buffer:
-                        if b"\n" in buffer:
-                            line, buffer = buffer.split(b"\n", 1)
+                    if debug_frames_enabled and debug_lines_left > 0 and parsed_debug_frames:
+                        for raw_hex, masked_hex in parsed_debug_frames:
+                            if debug_lines_left <= 0:
+                                break
+                            changed = "yes" if raw_hex != masked_hex else "no"
+                            print(
+                                f"[DEBUG_FRAME] changed_by_mask={changed} raw={raw_hex} masked={masked_hex}",
+                                flush=True,
+                            )
+                            debug_lines_left -= 1
+                        if debug_lines_left == 0:
+                            print("[DEBUG] Reached debug_max_lines; stopping frame debug output.", flush=True)
+                    if mm_rcp_e280:
+                        if mm_rcp_mode == "slide":
+                            extr, buffer = _extract_epcs_mm_rcp_e280_windows(buffer, mm_rcp_epc_len)
                         else:
-                            line, buffer = buffer.split(b"\r", 1)
-                        epc = _extract_epc(line.decode("utf-8", errors="replace"))
-                        if epc:
-                            epcs.append(epc)
+                            extr, buffer = _extract_epcs_mm_rcp_qb0a_inventory(buffer, mm_rcp_epc_len)
+                        for h in extr:
+                            epcs.append(h)
+                        buffer = _cap_serial_buffer(buffer)
+                    # In strict MM/RCP mode, trust packet parser only. Line parsing can pick
+                    # unrelated hex chunks in the same stream and create phantom EPCs.
+                    if not (mm_rcp_e280 and mm_rcp_mode == "strict"):
+                        while b"\n" in buffer or b"\r" in buffer:
+                            if b"\n" in buffer:
+                                line, buffer = buffer.split(b"\n", 1)
+                            else:
+                                line, buffer = buffer.split(b"\r", 1)
+                            epc = _extract_epc(line.decode("utf-8", errors="replace"))
+                            if epc:
+                                epcs.append(epc)
+                    if epcs:
+                        epcs = list(dict.fromkeys(epcs))
+                        if len(epcs) >= 2:
+                            print(
+                                f"[BURST] parsed {len(epcs)} EPC(s) from serial in one read "
+                                f"(buffer {buf_len_before_parse}B -> {len(buffer)}B after consume, "
+                                f"mode={mm_rcp_mode}): "
+                                + ", ".join(epcs[:6])
+                                + (" …" if len(epcs) > 6 else ""),
+                                flush=True,
+                            )
                     now = time.monotonic() * 1000
+                    accepted_this_loop: list[str] = []
                     for epc in epcs:
                         last = last_seen_ms.get(epc, 0)
                         if (now - last) < debounce_ms:
@@ -257,6 +486,17 @@ def run_client(config: dict):
                         if skip_known and epc in sent_epcs:
                             continue
                         last_seen_ms[epc] = now
+                        if test_mode:
+                            test_event_count += 1
+                            print(
+                                f"[TEST_EVENT #{test_event_count}] epc={epc}",
+                                flush=True,
+                            )
+                            if test_expected_events > 0 and test_event_count == test_expected_events:
+                                print(
+                                    "[TEST] Reached expected event count. You can stop and share logs.",
+                                    flush=True,
+                                )
                         ok, label, status, processed, paused = _post_pending(server_base_url, epc)
                         if ok:
                             sent_epcs.add(epc)
@@ -268,6 +508,8 @@ def run_client(config: dict):
                                 print(f"[QUEUE] {label} already assigned ({epc})", flush=True)
                             else:
                                 print(f"[QUEUE] {label} <- {epc}", flush=True)
+                            if not paused and processed is not False:
+                                accepted_this_loop.append(epc)
                         else:
                             now_s = time.monotonic()
                             if (now_s - last_server_error_at) > 8.0:
@@ -275,6 +517,14 @@ def run_client(config: dict):
                                 if not check_ok:
                                     print(f"[SERVER ERROR] {check_msg}", file=sys.stderr, flush=True)
                                 last_server_error_at = now_s
+                    if len(accepted_this_loop) >= 2:
+                        print(
+                            f"[BURST] server accepted {len(accepted_this_loop)} tap(s) in one loop "
+                            f"(likely stale buffer replay or debounce reset): "
+                            + ", ".join(accepted_this_loop[:6])
+                            + (" …" if len(accepted_this_loop) > 6 else ""),
+                            flush=True,
+                        )
             except KeyboardInterrupt:
                 raise
             except Exception as e:

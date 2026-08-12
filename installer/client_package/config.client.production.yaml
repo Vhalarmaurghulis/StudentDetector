@@ -1,16 +1,26 @@
-# Client scanner production profile
-# Final static client settings.
+# Client scanner production (QB0A / RFIDDemo «M Series» — 57600)
+# Edit here, then run build_client_installer.bat — reinstall clients to deploy.
+#
+# serial_port: AUTO  → picks USB-like COM (see console). Wrong pick? Set Windows env once:
+#   STUDENTDETECTOR_SERIAL_PORT=COM8
+# Or replace AUTO with a fixed "COM3" etc.
+#
+# Server (Enroll UI + attendance) enforces 1h per-EPC silence and daily "tap in" rules
+# (debounce_ms, force_arrived_first_local_day_tap). Client debounce only reduces HTTP noise.
 
 reader:
-  serial_port: "COM3"
-  baud_rate: 115200
+  serial_port: "AUTO"
+  baud_rate: 57600
   timeout_seconds: 1.0
-  binary_frame_header_hex: "E0F8FEFE"
-  binary_frame_length: 27
-  binary_frame_mask_tail_bytes: 4
+  binary_frame_header_hex: ""
+  binary_frame_length: 0
+  binary_frame_mask_tail_bytes: 0
+  mm_rcp_pick_e280_12byte_epcs: true
+  mm_rcp_epc_length_bytes: 12
+  mm_rcp_epc_extraction_mode: strict
 
 client_scanner:
   enabled: true
   server_base_url: "http://192.168.1.110:5050"
-  debounce_ms: 1200
+  debounce_ms: 60000
   skip_known_cards: false

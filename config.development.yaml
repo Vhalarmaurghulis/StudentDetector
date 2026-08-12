@@ -13,7 +13,7 @@ reader:
   timeout_seconds: 1.0
   binary_frame_header_hex: "E0F8FEFE"
   binary_frame_length: 27
-  binary_frame_mask_tail_bytes: 4
+  binary_frame_mask_tail_bytes: 0
 
 debounce_ms: 5000
 webhook_url: "http://192.168.1.12:5051/tap"
@@ -35,6 +35,7 @@ sms_bridge:
   student_cooldown_seconds: 60
   daily_limit_per_phone: 30
   use_arrived_left: true
+  force_arrived_first_local_day_tap: true
   arrived_templates:
     - "Your child {name} ({student_id}) has ARRIVED at school at {time}."
     - "Arrival confirmed: {name} ({student_id}) at {time}."

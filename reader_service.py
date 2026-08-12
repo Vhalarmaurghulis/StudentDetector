@@ -8,6 +8,7 @@ call on_tag_epc(epc) from their callback.
 from __future__ import annotations
 
 import argparse
+import os
 import random
 import re
 import socket
@@ -32,6 +33,35 @@ except ImportError:
 
 from storage import Storage
 from sql_server_contacts import get_contact_for_student, get_contact_and_grade_for_student
+
+
+def _tap_state_meta_is_stale(updated_at_iso: str, max_age_hours: float) -> bool:
+    """True when persisted arrived/left should not drive the next toggle (e.g. next morning)."""
+    if max_age_hours <= 0 or not (updated_at_iso or "").strip():
+        return False
+    try:
+        dt = datetime.fromisoformat(updated_at_iso.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    age_h = (datetime.now(timezone.utc) - dt).total_seconds() / 3600.0
+    return age_h >= max_age_hours
+
+
+def _tap_state_last_update_is_prior_local_calendar_day(updated_at_iso: str | None) -> bool:
+    """True when updated_at is missing/invalid or is strictly before today's local date."""
+    if not (updated_at_iso or "").strip():
+        return True
+    try:
+        dt = datetime.fromisoformat(updated_at_iso.replace("Z", "+00:00"))
+    except ValueError:
+        return True
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    last_day = dt.astimezone().date()
+    today = datetime.now().astimezone().date()
+    return last_day < today
 
 try:
     import serial
@@ -364,7 +394,7 @@ def extract_epc(line: str):
 
 
 class ReaderService:
-    def __init__(self, config: dict):
+    def __init__(self, config: dict, config_path: str | None = None):
         self.reader_cfg = config.get("reader", {})
         # Optional: fixed binary frames (no CRLF) — header hex + length + optional mask index
         self._binary_header = _bytes_from_hex(
@@ -387,7 +417,20 @@ class ReaderService:
         self._binary_max_len = int(self.reader_cfg.get("binary_frame_max_length") or 128)
         self._binary_fixed_len = int(self.reader_cfg.get("binary_frame_fixed_length") or 52)
         self.debounce_ms = int(config.get("debounce_ms", 2000))
+        flow_raw = (config.get("attendance_flow") or "").strip().lower()
+        self._attendance_flow = flow_raw if flow_raw in ("class_gated", "toggle") else "toggle"
+        self._class_gated_staff_can_out_anytime = bool(
+            (config.get("class_gated") or {}).get("staff_can_out_anytime", False)
+            if isinstance(config.get("class_gated"), dict)
+            else False
+        )
+        # Also allow top-level key
+        if "staff_can_out_anytime" in config:
+            self._class_gated_staff_can_out_anytime = bool(config.get("staff_can_out_anytime"))
         daily_reset_cfg = config.get("daily_cooldown_reset") or {}
+        self._daily_clear_class_out_unlocks = bool(
+            daily_reset_cfg.get("clear_class_out_unlocks", self._attendance_flow == "class_gated")
+        )
         self._daily_cooldown_reset_enabled = bool(daily_reset_cfg.get("enabled", False))
         reset_time_raw = str(daily_reset_cfg.get("time") or "04:00").strip()
         self._daily_cooldown_reset_time = reset_time_raw
@@ -402,8 +445,58 @@ class ReaderService:
                 self._daily_cooldown_reset_minute = mm
         except Exception:
             pass
+        self._daily_cooldown_reset_clear_epc_debounce = bool(
+            daily_reset_cfg.get("clear_epc_debounce", True)
+        )
+        self._daily_purge_sms_outbox = bool(daily_reset_cfg.get("purge_sms_outbox", False))
+        self._daily_purge_sms_outbox_include_sending = bool(
+            daily_reset_cfg.get("purge_sms_outbox_include_sending", False)
+        )
+        self._daily_purge_pending_cards = bool(daily_reset_cfg.get("purge_pending_cards", False))
+        self._daily_clear_sms_in_memory = bool(daily_reset_cfg.get("clear_sms_in_memory", False))
         self._daily_cooldown_reset_marker: str | None = None
+        # Seed marker for "now" so a mid-day Enroll UI restart does NOT re-run
+        # 04:00 maintenance (which clears Allow OUT unlocks).
+        if self._daily_cooldown_reset_enabled:
+            _now = datetime.now()
+            if (_now.hour, _now.minute) >= (
+                self._daily_cooldown_reset_hour,
+                self._daily_cooldown_reset_minute,
+            ):
+                self._daily_cooldown_reset_marker = _now.date().isoformat()
+            else:
+                self._daily_cooldown_reset_marker = (_now.date() - timedelta(days=1)).isoformat()
+            print(
+                f"[DEBOUNCE] reset marker seeded to {self._daily_cooldown_reset_marker} "
+                f"(no mid-day Allow OUT wipe on restart)",
+                flush=True,
+            )
+        self._tap_state_max_age_hours_for_toggle = float(
+            config.get("tap_state_max_age_hours_for_toggle") or 0
+        )
         self.webhook_url = config.get("webhook_url")
+        portal_sync = config.get("portal_sync") or {}
+        self._portal_sync_enabled = bool(portal_sync.get("enabled", False))
+        self._portal_sync_url = (portal_sync.get("url") or "").strip() or None
+        self._portal_sync_api_key = (
+            (portal_sync.get("api_key") or "").strip()
+            or (os.environ.get("PORTAL_SYNC_API_KEY") or "").strip()
+            or None
+        )
+        self._portal_sync_timeout = float(portal_sync.get("timeout_seconds") or 10)
+        self._portal_config_path = config_path or "config.production.yaml"
+        auto_flag = portal_sync.get("auto_sync_enabled")
+        if auto_flag is None:
+            auto_flag = portal_sync.get("auto_enabled")
+        if auto_flag is None:
+            auto_flag = bool(
+                (portal_sync.get("full_sync_url") or portal_sync.get("sync_url") or "").strip()
+            )
+        self._portal_auto_sync_enabled = bool(auto_flag)
+        self._portal_auto_sync_interval = max(
+            60,
+            int(portal_sync.get("auto_sync_interval_seconds") or portal_sync.get("auto_interval_seconds") or 300),
+        )
         self._enroll_ui_url = (config.get("enroll_ui_url") or "").strip() or None
         db_path = config.get("database_path", "data/studentdetector.db")
         self.storage = Storage(db_path)
@@ -411,6 +504,7 @@ class ReaderService:
         self._last_ts: float = 0.0
         self._epc_last_seen_ms: dict[str, float] = {}
         self._ingest_paused = False
+        self._last_pause_ignore_log = 0.0
         self._ingest_pause_lock = threading.Lock()
         # Optional: when a specific enrolled student taps, SMS via Serial-Ethernet Bridge (TAPnTEXT path)
         sms = config.get("sms_bridge") or {}
@@ -421,6 +515,11 @@ class ReaderService:
         self._sms_notify_number = (sms.get("notify_number") or "").strip() or None
         self._sms_notify_message = sms.get("notify_message") or "{name} ({student_id}) tapped at {time}"
         self._sms_use_arrived_left = bool(sms.get("use_arrived_left", False))
+        # When use_arrived_left: first accepted tap on each local calendar day is always "arrived"
+        # (yesterday's "left" does not make the next morning "left").
+        self._sms_force_arrived_first_local_day_tap = bool(
+            sms.get("force_arrived_first_local_day_tap", True)
+        )
         self._sms_arrived_message = sms.get("arrived_message") or "Your child {name} ({student_id}) has ARRIVED at school at {time}."
         self._sms_left_message = sms.get("left_message") or "Your child {name} ({student_id}) has LEFT school at {time}."
         self._sms_notify_templates = _sms_templates(
@@ -467,6 +566,9 @@ class ReaderService:
         self._sms_retry_max_s = float(sms.get("retry_max_seconds") or 300)
         self._sms_retry_attempts = int(sms.get("retry_max_attempts") or 6)
         self._sms_same_msg_cooldown_s = float(sms.get("same_message_cooldown_seconds") or 900)
+        self._sms_endpoint_cooldown_s = float(sms.get("endpoint_cooldown_seconds") or 45)
+        self._sms_endpoint_unhealthy_until: dict[str, float] = {}
+        self._sms_endpoint_state_lock = threading.Lock()
         self._sms_last_template_by_key: dict[str, str] = {}
         self._sms_worker_started = False
         self._sms_workers: list[threading.Thread] = []
@@ -489,12 +591,62 @@ class ReaderService:
                 f"{self._sms_bridge_endpoints}",
                 flush=True,
             )
-        if self._daily_cooldown_reset_enabled:
+        if self._attendance_flow == "class_gated":
             print(
-                f"[DEBOUNCE] daily cooldown auto-reset enabled at "
-                f"{self._daily_cooldown_reset_hour:02d}:{self._daily_cooldown_reset_minute:02d}",
+                f"[FLOW] attendance_flow=class_gated "
+                f"(IN once + SMS; OUT when Allow OUT — even if they never tapped IN; "
+                f"staff_anytime={self._class_gated_staff_can_out_anytime})",
                 flush=True,
             )
+        if self._daily_cooldown_reset_enabled:
+            clr = "clears EPC debounce map" if self._daily_cooldown_reset_clear_epc_debounce else "keeps EPC debounce map"
+            print(
+                f"[DEBOUNCE] daily cooldown auto-reset enabled at "
+                f"{self._daily_cooldown_reset_hour:02d}:{self._daily_cooldown_reset_minute:02d} ({clr})",
+                flush=True,
+            )
+        if self._daily_purge_sms_outbox or self._daily_purge_pending_cards or self._daily_clear_sms_in_memory:
+            print(
+                "[MAINT] daily post-reset: "
+                f"purge_sms_outbox={self._daily_purge_sms_outbox}"
+                f"(+sending={self._daily_purge_sms_outbox_include_sending}) "
+                f"purge_pending_cards={self._daily_purge_pending_cards} "
+                f"clear_sms_in_memory={self._daily_clear_sms_in_memory}",
+                flush=True,
+            )
+        if self._tap_state_max_age_hours_for_toggle > 0:
+            print(
+                f"[TAP] stale tap_state threshold: "
+                f"{self._tap_state_max_age_hours_for_toggle}h (arrived/left toggle restarts as arrived)",
+                flush=True,
+            )
+        if self._portal_auto_sync_enabled and self._portal_sync_api_key:
+            t = threading.Thread(
+                target=self._portal_auto_sync_worker,
+                daemon=True,
+                name="portal-sync-auto",
+            )
+            t.start()
+            print(
+                f"[PORTAL-AUTO] push+pull every {self._portal_auto_sync_interval}s "
+                f"(config: {self._portal_config_path})",
+                flush=True,
+            )
+
+    def _portal_auto_sync_worker(self) -> None:
+        """Background push/pull with bcs-edu.com (enrollment queue + tap log)."""
+        # Brief delay so reader/SMS workers finish starting first.
+        time.sleep(15)
+        while True:
+            try:
+                from portal_db_sync import run_sync
+
+                rc = run_sync(self._portal_config_path)
+                if rc != 0:
+                    print(f"[PORTAL-AUTO] sync finished with code {rc}", file=sys.stderr)
+            except Exception as e:
+                print(f"[PORTAL-AUTO] sync error: {e}", file=sys.stderr)
+            time.sleep(self._portal_auto_sync_interval)
 
     def _maybe_daily_cooldown_reset(self) -> None:
         if not self._daily_cooldown_reset_enabled:
@@ -511,26 +663,158 @@ class ReaderService:
             marker = (today - timedelta(days=1)).isoformat()
         if marker == self._daily_cooldown_reset_marker:
             return
-        cleared = len(self._epc_last_seen_ms)
-        self._epc_last_seen_ms.clear()
-        self._daily_cooldown_reset_marker = marker
-        print(
-            f"[DEBOUNCE] daily reset @ {reset_hh:02d}:{reset_mm:02d} "
-            f"cleared {cleared} EPC cooldown(s)",
-            flush=True,
-        )
+        kept = len(self._epc_last_seen_ms)
+        if self._daily_cooldown_reset_clear_epc_debounce:
+            self._epc_last_seen_ms.clear()
+            self._daily_cooldown_reset_marker = marker
+            print(
+                f"[DEBOUNCE] daily reset @ {reset_hh:02d}:{reset_mm:02d} "
+                f"cleared {kept} EPC cooldown(s)",
+                flush=True,
+            )
+        else:
+            self._daily_cooldown_reset_marker = marker
+            print(
+                f"[DEBOUNCE] daily reset @ {reset_hh:02d}:{reset_mm:02d}: "
+                f"kept {kept} EPC debounce entries (clear_epc_debounce=false)",
+                flush=True,
+            )
+        self._daily_post_reset_maintenance()
+
+    def _daily_post_reset_maintenance(self) -> None:
+        """Optional SQLite + RAM cleanup at daily marker (same moment as debounce reset)."""
+        if self._daily_purge_sms_outbox:
+            n = self.storage.delete_sms_outbox_queued(
+                include_sending=self._daily_purge_sms_outbox_include_sending
+            )
+            print(
+                f"[MAINT] @ daily reset: removed {n} sms_outbox row(s) "
+                f"(pending/retry{'+sending' if self._daily_purge_sms_outbox_include_sending else ''})",
+                flush=True,
+            )
+        if self._daily_purge_pending_cards:
+            n = self.storage.clear_pending_cards(include_assigned=False)
+            print(f"[MAINT] @ daily reset: removed {n} pending_cards (status=pending only)", flush=True)
+        if self._daily_clear_sms_in_memory:
+            with self._sms_sched_lock:
+                self._sms_next_allowed_by_key.clear()
+                self._sms_last_template_by_key.clear()
+            with self._sms_endpoint_state_lock:
+                self._sms_endpoint_unhealthy_until.clear()
+            print(
+                "[MAINT] @ daily reset: cleared SMS in-memory maps "
+                "(next_allowed, last_template, endpoint cooldown)",
+                flush=True,
+            )
+        if self._daily_clear_class_out_unlocks:
+            counts = self.storage.clear_all_day_out_unlocks()
+            print(
+                f"[MAINT] @ daily reset: cleared Allow OUT unlocks "
+                f"(class={counts.get('class', 0)} students={counts.get('students', 0)} "
+                f"staff={counts.get('staff', 0)} person={counts.get('person', 0)})",
+                flush=True,
+            )
+
+    def set_debounce_ms(self, debounce_ms: int) -> int:
+        ms = max(1000, min(int(debounce_ms), 24 * 60 * 60 * 1000))
+        self.debounce_ms = ms
+        print(f"[DEBOUNCE] runtime debounce_ms set to {ms}", flush=True)
+        return ms
 
     def set_ingest_paused(self, paused: bool) -> None:
         with self._ingest_pause_lock:
-            self._ingest_paused = bool(paused)
+            new_val = bool(paused)
+            if self._ingest_paused == new_val:
+                return
+            self._ingest_paused = new_val
+            state = "PAUSED" if new_val else "RESUMED"
+            print(f"[INGEST] ReaderService ingest {state}", flush=True)
 
     def is_ingest_paused(self) -> bool:
         with self._ingest_pause_lock:
             return bool(self._ingest_paused)
 
-    def on_tag_epc(self, epc: str, raw_line=None):
-        """Single entry point for any interface (serial, SDK, mock)."""
+    def _photo_url_for_display(self, epc: str, enr: dict | None) -> str:
+        """Public Enroll UI photo URL; ?v=mtime busts display cache after photo edits."""
+        if not enr or not self._enroll_ui_url:
+            return ""
+        rel = (enr.get("photo_path") or "").strip().replace("\\", "/")
+        if not rel:
+            return ""
+        base_ui = self._enroll_ui_url.rstrip("/")
+        url = f"{base_ui}/photo/{quote(epc.strip().upper(), safe='')}"
+        try:
+            base = self.storage.db_path.resolve().parent
+            path = (base / rel).resolve()
+            root = base.resolve()
+            if str(path).startswith(str(root)) and path.is_file():
+                url += f"?v={int(path.stat().st_mtime)}"
+        except OSError:
+            pass
+        return url
+
+    def _post_portal_sync(self, payload: dict) -> None:
+        """POST tap to school portal (bcs-edu.com) when portal_sync is enabled."""
+        if not self._portal_sync_enabled or not self._portal_sync_url:
+            return
+        if not httpx:
+            print(
+                "[WARN] portal_sync enabled but httpx not installed; pip install httpx",
+                file=sys.stderr,
+            )
+            return
+        if not self._portal_sync_api_key:
+            print(
+                "[WARN] portal_sync enabled but api_key is missing "
+                "(set portal_sync.api_key or PORTAL_SYNC_API_KEY in .env)",
+                file=sys.stderr,
+            )
+            return
+
+        body = dict(payload)
+        body.setdefault("tapped_at", time.strftime("%Y-%m-%d %H:%M:%S"))
+        headers = {
+            "X-API-Key": self._portal_sync_api_key,
+            "Content-Type": "application/json",
+        }
+        for attempt in range(4):
+            try:
+                resp = httpx.post(
+                    self._portal_sync_url,
+                    json=body,
+                    headers=headers,
+                    timeout=self._portal_sync_timeout,
+                )
+                if resp.status_code >= 400:
+                    detail = (resp.text or "")[:300]
+                    print(
+                        f"[PORTAL] sync failed HTTP {resp.status_code}: {detail}",
+                        file=sys.stderr,
+                    )
+                    return
+                print("[PORTAL] attendance synced", flush=True)
+                return
+            except Exception as e:
+                retryable = isinstance(e, httpx.ConnectError) or (
+                    isinstance(e, OSError) and getattr(e, "winerror", None) == 10061
+                )
+                if retryable and attempt < 3:
+                    time.sleep(0.5)
+                    continue
+                print(f"[WARN] portal sync failed: {e}", file=sys.stderr)
+                return
+
+    def on_tag_epc(self, epc: str, raw_line=None, tap_meta: dict | None = None):
+        """Single entry point for any interface (serial, SDK, mock).
+
+        tap_meta: optional small dict merged into tap_log JSON (e.g. http_client from Enroll UI).
+        """
         if self.is_ingest_paused():
+            epc_u = epc.strip().upper()
+            now = time.time()
+            if now - self._last_pause_ignore_log >= 10.0:
+                self._last_pause_ignore_log = now
+                print(f"[INGEST] Scans PAUSED — tag ignored epc={epc_u}", flush=True)
             return None
         self._maybe_daily_cooldown_reset()
         epc = epc.strip().upper()
@@ -548,10 +832,26 @@ class ReaderService:
         self._last_epc = epc
         self._last_ts = now
 
+        if self.storage.is_epc_revoked(epc):
+            print(f"[TAP] EPC={epc} (revoked — tag blocked; reported lost/stolen)")
+            return True
+
         enr = self.storage.get_enrollment(epc)
         student_id = enr["student_id"] if enr else None
-        self.storage.log_tap(epc, student_id, extra={"raw": raw_line} if raw_line else None)
-
+        extra: dict[str, object] = {}
+        if raw_line:
+            extra["raw"] = raw_line
+        if tap_meta:
+            for k, v in tap_meta.items():
+                if v is None:
+                    continue
+                ks = str(k).strip()[:64]
+                if not ks:
+                    continue
+                vs = str(v).strip()
+                if not vs:
+                    continue
+                extra[ks] = vs[:500]
         if enr:
             pr = _normalize_person_role(enr.get("person_role"))
             print(f"[TAP] EPC={epc} -> {enr.get('student_name') or ''} ({student_id}) [{pr}]")
@@ -583,10 +883,112 @@ class ReaderService:
                 phone = (enr.get("contact") or "").strip() or None
 
         person_role = _normalize_person_role(enr.get("person_role") if enr else None)
-        if enr and person_role in ("teacher", "staff"):
-            phone = None
 
-        # Phase 1 + 2: enqueue SMS — students → parent/contact; teacher/staff → management_phones
+        def _can_out_now() -> bool:
+            """True when Day Control has unlocked this person for OUT."""
+            if not enr:
+                return False
+            if self.storage.is_person_out_unlocked(epc):
+                return True
+            staff_like = person_role in ("teacher", "staff")
+            if staff_like and (
+                self._class_gated_staff_can_out_anytime
+                or self.storage.is_staff_out_unlocked()
+            ):
+                return True
+            if not staff_like and self.storage.is_students_out_unlocked():
+                return True
+            class_id = str((enr or {}).get("class_id") or "").strip()
+            if not staff_like and class_id and self.storage.is_class_out_unlocked(class_id):
+                return True
+            # Fallback when class_id missing/mismatched: match unlock by class_code / class_name
+            if not staff_like:
+                code = str((enr or {}).get("class_code") or "").strip().upper()
+                name = str((enr or {}).get("class_name") or "").strip().upper()
+                for u in self.storage.list_class_out_unlocks():
+                    if class_id and str(u.get("class_id") or "").strip() == class_id:
+                        return True
+                    ucode = str(u.get("class_code") or "").strip().upper()
+                    uname = str(u.get("class_name") or "").strip().upper()
+                    if code and ucode and code == ucode:
+                        return True
+                    if name and uname and name == uname:
+                        return True
+            return False
+
+        # Class-gated day flow (works even if SMS bridges are temporarily down).
+        if enr and self._attendance_flow == "class_gated" and self._sms_use_arrived_left:
+            last_event = self.storage.get_tap_state(epc)
+            meta = self.storage.get_tap_state_meta(epc) or {}
+            if self._tap_state_max_age_hours_for_toggle > 0 and last_event:
+                if meta and _tap_state_meta_is_stale(
+                    meta.get("updated_at") or "",
+                    self._tap_state_max_age_hours_for_toggle,
+                ):
+                    last_event = None
+            if (
+                self._sms_force_arrived_first_local_day_tap
+                and last_event
+                and _tap_state_last_update_is_prior_local_calendar_day(meta.get("updated_at"))
+            ):
+                last_event = None
+            staff_like_pre = person_role in ("teacher", "staff")
+            if last_event == "left":
+                print(
+                    f"[IGNORE] EPC={epc}: already OUT today — waiting for daily reset",
+                    flush=True,
+                )
+                return False
+            if last_event == "arrived":
+                if not _can_out_now():
+                    if staff_like_pre:
+                        label = "teachers/staff (Allow all OUT or individual)"
+                    else:
+                        class_id = str(enr.get("class_id") or "").strip()
+                        label = (
+                            "all students / class "
+                            + (enr.get("class_name") or enr.get("class_code") or class_id or "none")
+                        )
+                    print(
+                        f"[IGNORE] EPC={epc}: already IN — not Allow OUT yet ({label})",
+                        flush=True,
+                    )
+                    return False
+            # last_event is None (never IN today): always allowed — becomes IN normally,
+            # or OUT if Allow OUT is already unlocked (missed morning tap).
+
+        # Resolve arrived/left for display + portal (SMS block reuses this if already set).
+        if enr and self._sms_use_arrived_left and tap_event is None:
+            last_event = self.storage.get_tap_state(epc)
+            meta = self.storage.get_tap_state_meta(epc) or {}
+            if self._tap_state_max_age_hours_for_toggle > 0 and last_event:
+                if meta and _tap_state_meta_is_stale(
+                    meta.get("updated_at") or "",
+                    self._tap_state_max_age_hours_for_toggle,
+                ):
+                    last_event = None
+            if (
+                self._sms_force_arrived_first_local_day_tap
+                and last_event
+                and _tap_state_last_update_is_prior_local_calendar_day(meta.get("updated_at"))
+            ):
+                last_event = None
+            if self._attendance_flow == "class_gated":
+                if last_event == "arrived":
+                    tap_event = "left"
+                elif last_event is None and _can_out_now():
+                    tap_event = "left"
+                    print(
+                        f"[TAP] EPC={epc}: no IN today + Allow OUT unlocked → OUT",
+                        flush=True,
+                    )
+                else:
+                    tap_event = "arrived"
+            else:
+                tap_event = "left" if last_event == "arrived" else "arrived"
+
+        # Phase 1 + 2: enqueue SMS — all enrolled roles use assigned contact first.
+        # Teacher/staff can still fall back to management_phones when no contact is available.
         if enr and self._sms_bridge_endpoints:
             name = enr.get("student_name") or ""
             tap_time_str = time.strftime("%Y-%m-%d %H:%M:%S")
@@ -594,17 +996,61 @@ class ReaderService:
             staff_like = person_role in ("teacher", "staff")
 
             if self._sms_use_arrived_left and enr:
-                last_event = self.storage.get_tap_state(epc)
-                tap_event = "left" if last_event == "arrived" else "arrived"
+                # Prefer already-resolved event from class_gated / no-IN OUT logic.
+                if tap_event not in ("arrived", "left"):
+                    last_event = self.storage.get_tap_state(epc)
+                    meta = self.storage.get_tap_state_meta(epc) or {}
+                    if self._tap_state_max_age_hours_for_toggle > 0 and last_event:
+                        if meta and _tap_state_meta_is_stale(
+                            meta.get("updated_at") or "",
+                            self._tap_state_max_age_hours_for_toggle,
+                        ):
+                            print(
+                                f"[TAP] EPC={epc}: tap_state '{last_event}' is older than "
+                                f"{self._tap_state_max_age_hours_for_toggle}h; next event treated as arrived",
+                                flush=True,
+                            )
+                            last_event = None
+                    if (
+                        self._sms_force_arrived_first_local_day_tap
+                        and last_event
+                        and _tap_state_last_update_is_prior_local_calendar_day(meta.get("updated_at"))
+                    ):
+                        print(
+                            f"[TAP] EPC={epc}: first tap of local calendar day -> arrived "
+                            f"(was tap_state={last_event!r})",
+                            flush=True,
+                        )
+                        last_event = None
+
+                    if self._attendance_flow == "class_gated":
+                        if last_event == "arrived":
+                            tap_event = "left"
+                        elif last_event is None and _can_out_now():
+                            tap_event = "left"
+                            print(
+                                f"[TAP] EPC={epc}: no IN today + Allow OUT unlocked → OUT",
+                                flush=True,
+                            )
+                        else:
+                            tap_event = "arrived"
+                    else:
+                        tap_event = "left" if last_event == "arrived" else "arrived"
 
             if staff_like:
-                if not self._sms_management_phones:
+                target_phones: list[str] = []
+                if phone:
+                    target_phones = [phone]
+                elif self._sms_management_phones:
+                    target_phones = self._sms_management_phones[:]
+                else:
                     print(
-                        "[SMS] teacher/staff tap: no management_phones in sms_bridge — "
-                        "add comma-separated numbers to receive attendance SMS.",
+                        "[SMS] teacher/staff tap: no assigned contact and no management_phones "
+                        "in sms_bridge.",
                         flush=True,
                     )
-                else:
+
+                if target_phones:
                     sms_key = ((student_id or "").strip() or epc) + ":mgmt"
                     now_s = time.time()
                     send_at = now_s
@@ -617,7 +1063,6 @@ class ReaderService:
                             send_at = now_s
 
                     if self._sms_use_arrived_left:
-                        self.storage.set_tap_state(epc, tap_event or "arrived")
                         if tap_event == "arrived":
                             template = _pick_template_no_repeat(
                                 self._sms_mgmt_arrived_templates,
@@ -644,16 +1089,22 @@ class ReaderService:
                     )
                     send_at_iso = datetime.fromtimestamp(send_at, timezone.utc).isoformat()
                     queued_phones: list[str] = []
-                    for mphone in self._sms_management_phones:
+                    for mphone in target_phones:
                         if self._sms_daily_limit_per_phone > 0:
                             day_key = time.strftime("%Y-%m-%d")
                             phone_key = _normalize_sms_phone(mphone)
                             used_today = self._sms_daily_count_by_phone.get((phone_key, day_key), 0)
                             if used_today >= self._sms_daily_limit_per_phone:
-                                print(
-                                    f"[SMS] skipped daily limit for management {phone_key}",
-                                    flush=True,
-                                )
+                                if mphone == phone:
+                                    print(
+                                        f"[SMS] skipped daily limit for assigned contact {phone_key}",
+                                        flush=True,
+                                    )
+                                else:
+                                    print(
+                                        f"[SMS] skipped daily limit for management {phone_key}",
+                                        flush=True,
+                                    )
                                 continue
                         last_sent = self.storage.get_last_sent_sms_for_phone(mphone)
                         if last_sent and (last_sent.get("message") or "").strip() == msg.strip():
@@ -679,14 +1130,19 @@ class ReaderService:
                         delay_left = max(0, int(send_at - time.time()))
                         if delay_left > 0:
                             print(
-                                f"[SMS] management {mphone} queued delayed {delay_left}s (outbox_id={outbox_id})",
+                                f"[SMS] staff/teacher {mphone} queued delayed {delay_left}s (outbox_id={outbox_id})",
                                 flush=True,
                             )
                         else:
-                            print(f"[SMS] management {mphone} queued (outbox_id={outbox_id})", flush=True)
+                            print(
+                                f"[SMS] staff/teacher {mphone} queued (outbox_id={outbox_id})",
+                                flush=True,
+                            )
                     if queued_phones:
                         sms_queued = True
                         sms_to = ",".join(queued_phones)
+                        if self._sms_use_arrived_left:
+                            self.storage.set_tap_state(epc, tap_event or "arrived")
             else:
                 if not phone and self._sms_notify_student_id and student_id == self._sms_notify_student_id and self._sms_notify_number:
                     phone = self._sms_notify_number
@@ -717,7 +1173,6 @@ class ReaderService:
 
                 if phone:
                     if self._sms_use_arrived_left:
-                        self.storage.set_tap_state(epc, tap_event or "arrived")
                         if tap_event == "arrived":
                             template = _pick_template_no_repeat(
                                 self._sms_arrived_templates,
@@ -772,13 +1227,16 @@ class ReaderService:
                             print(f"[SMS] queued delayed {delay_left}s (outbox_id={outbox_id})", flush=True)
                         else:
                             print(f"[SMS] queued (outbox_id={outbox_id})", flush=True)
+                        if self._sms_use_arrived_left:
+                            self.storage.set_tap_state(epc, tap_event or "arrived")
+
+        # Persist arrived/left even when SMS could not be queued (no phone / bridges down).
+        if enr and self._sms_use_arrived_left and tap_event in ("arrived", "left"):
+            self.storage.set_tap_state(epc, tap_event)
 
         # Webhook after we know SMS status (for WinForms / dashboards)
         if self.webhook_url and httpx:
-            photo_url = ""
-            if enr and self._enroll_ui_url and (enr.get("photo_path") or "").strip():
-                base_ui = self._enroll_ui_url.rstrip("/")
-                photo_url = f"{base_ui}/photo/{quote(epc, safe='')}"
+            photo_url = self._photo_url_for_display(epc, enr)
 
             payload = {
                 "epc": epc,
@@ -808,6 +1266,25 @@ class ReaderService:
                     break
         elif self.webhook_url and not httpx:
             print("[WARN] webhook_url set but httpx not installed; pip install httpx", file=sys.stderr)
+
+        # Log tap after arrived/left is resolved so bulk portal sync has check-out events (payroll).
+        log_extra = dict(extra) if extra else {}
+        if tap_event:
+            log_extra["event"] = tap_event
+        self.storage.log_tap(epc, student_id, extra=log_extra if log_extra else None)
+
+        if self._portal_sync_enabled:
+            portal_payload = {
+                "epc": epc,
+                "student_id": student_id or "",
+                "student_name": (enr.get("student_name") or "") if enr else "",
+                "student_grade": student_grade or "",
+                "person_role": person_role,
+                "event": tap_event,
+                "enrolled": enr is not None,
+            }
+            self._post_portal_sync(portal_payload)
+
         return True
 
     def _sms_worker_for_endpoint(self, host: str, port: int, worker_index: int) -> None:
@@ -815,6 +1292,13 @@ class ReaderService:
         bridge = f"{host}:{port}"
         worker_name = f"sms-worker-{worker_index}"
         while True:
+            with self._sms_endpoint_state_lock:
+                unhealthy_until = self._sms_endpoint_unhealthy_until.get(bridge, 0.0)
+            now_s = time.time()
+            if unhealthy_until > now_s:
+                # Endpoint recently failed; keep worker idle so healthy endpoints can drain queue.
+                time.sleep(min(1.0, unhealthy_until - now_s))
+                continue
             item = self.storage.claim_due_sms_outbox(worker_name=worker_name)
             if not item:
                 time.sleep(0.35)
@@ -825,6 +1309,11 @@ class ReaderService:
             attempts = int(item.get("attempts") or 0) + 1
             try:
                 if send_sms_via_bridge(host, port, phone_number, message):
+                    with self._sms_endpoint_state_lock:
+                        was_unhealthy = self._sms_endpoint_unhealthy_until.get(bridge, 0.0) > time.time()
+                        self._sms_endpoint_unhealthy_until[bridge] = 0.0
+                    if was_unhealthy:
+                        print(f"[SMS] endpoint recovered: {bridge}", flush=True)
                     day_key = time.strftime("%Y-%m-%d")
                     phone_key = _normalize_sms_phone(phone_number)
                     prev = self._sms_daily_count_by_phone.get((phone_key, day_key), 0)
@@ -868,6 +1357,18 @@ class ReaderService:
                             f"(outbox_id={outbox_id}, attempts={attempts})",
                             file=sys.stderr,
                         )
+                    if self._sms_endpoint_cooldown_s > 0:
+                        until_s = time.time() + self._sms_endpoint_cooldown_s
+                        with self._sms_endpoint_state_lock:
+                            self._sms_endpoint_unhealthy_until[bridge] = max(
+                                until_s,
+                                self._sms_endpoint_unhealthy_until.get(bridge, 0.0),
+                            )
+                        print(
+                            f"[SMS] endpoint {bridge} cooling down for "
+                            f"{int(self._sms_endpoint_cooldown_s)}s after send failure",
+                            file=sys.stderr,
+                        )
             except Exception as e:
                 if attempts >= self._sms_retry_attempts:
                     self.storage.mark_sms_outbox_failed(
@@ -894,6 +1395,18 @@ class ReaderService:
                     print(
                         f"[SMS] retry scheduled after exception in {int(delay_s)}s "
                         f"(outbox_id={outbox_id}): {e}",
+                        file=sys.stderr,
+                    )
+                if self._sms_endpoint_cooldown_s > 0:
+                    until_s = time.time() + self._sms_endpoint_cooldown_s
+                    with self._sms_endpoint_state_lock:
+                        self._sms_endpoint_unhealthy_until[bridge] = max(
+                            until_s,
+                            self._sms_endpoint_unhealthy_until.get(bridge, 0.0),
+                        )
+                    print(
+                        f"[SMS] endpoint {bridge} cooling down for "
+                        f"{int(self._sms_endpoint_cooldown_s)}s after exception",
                         file=sys.stderr,
                     )
             time.sleep(self._sms_delay)
@@ -1057,7 +1570,7 @@ def main():
         if rlp and rlp.lower() not in ("null", "none", "false", ""):
             args.raw_log = rlp
 
-    service = ReaderService(config)
+    service = ReaderService(config, config_path=str(config_path))
     if args.mock:
         service.run_mock()
     else:

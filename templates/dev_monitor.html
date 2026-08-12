@@ -1,0 +1,1152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b1220">
+  <title>Gate monitor — StudentDetector</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+      background: #0b1220;
+      color: #e2e8f0;
+      margin: 0;
+      padding: 0;
+      padding-bottom: env(safe-area-inset-bottom, 0);
+      line-height: 1.5;
+      font-size: 16px;
+    }
+    .wrap { width: 100%; max-width: 960px; margin: 0 auto; padding: 12px 14px 28px; }
+
+    /* Compact header — scrolls away; nav hidden until Menu opened */
+    .page-top {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 12px 14px 0;
+      padding-top: max(12px, env(safe-area-inset-top));
+    }
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    h1 { margin: 0; font-size: 1.15rem; font-weight: 700; color: #f8fafc; }
+    .live-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.72rem;
+      color: #64748b;
+      white-space: nowrap;
+    }
+    .live-dot::before {
+      content: '';
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #22c55e;
+      animation: pulse 2s ease infinite;
+    }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    .top-bar-right { display: flex; align-items: center; gap: 8px; }
+    .nav-menu { border: 0; border-radius: 0; overflow: visible; position: relative; }
+    .nav-menu > summary {
+      list-style: none;
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #cbd5e1;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .nav-menu > summary::-webkit-details-marker { display: none; }
+    .nav-menu > summary::after { content: none; }
+    .nav-menu[open] > summary { border-radius: 10px 10px 0 0; border-bottom-color: transparent; }
+    .nav-menu .nav-panel {
+      position: absolute;
+      top: 100%;
+      right: 0;
+      min-width: 240px;
+      background: #111827;
+      border: 1px solid #334155;
+      border-radius: 0 0 12px 12px;
+      border-top: 0;
+      padding: 6px;
+      z-index: 30;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.35);
+    }
+    .nav-link {
+      display: block;
+      padding: 12px 14px;
+      border-radius: 8px;
+      text-decoration: none;
+      color: #e2e8f0;
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+    .nav-link:hover, .nav-link:active { background: #1e293b; }
+    .nav-link.muted-link { color: #64748b; font-weight: 500; font-size: 0.8rem; }
+    .nav-link.signout { color: #60a5fa; }
+
+    /* Cards */
+    .card {
+      background: #111827;
+      border: 1px solid #253247;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    .card h2 {
+      margin: 0 0 6px;
+      font-size: 1rem;
+      font-weight: 700;
+      color: #f1f5f9;
+    }
+    .hint { margin: 0 0 12px; font-size: 0.875rem; color: #94a3b8; }
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .card-head h2 { margin: 0; }
+
+    .status-line {
+      margin: 0 0 12px;
+      font-size: 0.9rem;
+      color: #94a3b8;
+      line-height: 1.5;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 0;
+      border-radius: 12px;
+      padding: 14px 18px;
+      min-height: 48px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+      font-family: inherit;
+      width: 100%;
+      text-align: center;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-pause { background: #f59e0b; color: #111827; }
+    .btn-resume { background: #22c55e; color: #06210f; }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-secondary {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      padding: 12px 16px;
+      min-height: 44px;
+      font-size: 0.875rem;
+      width: auto;
+    }
+    .btn-danger { background: #ef4444; color: #fff; border: 0; }
+    .btn-warn-outline {
+      background: #1e293b;
+      color: #fbbf24;
+      border: 1px solid #7c5b17;
+    }
+    .btn-ghost {
+      background: transparent;
+      color: #94a3b8;
+      border: 1px solid #334155;
+      padding: 10px 14px;
+      min-height: 44px;
+      font-size: 0.875rem;
+      width: auto;
+    }
+    .btn-sm {
+      padding: 8px 14px;
+      min-height: 40px;
+      font-size: 0.85rem;
+      border-radius: 10px;
+      width: auto;
+    }
+    .btn-stack { display: flex; flex-direction: column; gap: 8px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn-row .btn { flex: 1; min-width: 140px; }
+
+    /* Form controls */
+    select, input[type="search"], input[type="text"] {
+      width: 100%;
+      padding: 14px 12px;
+      min-height: 48px;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      background: #0b1220;
+      color: #e2e8f0;
+      font-size: 1rem;
+      font-family: inherit;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%2394a3b8'%3E%3Cpath d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 14px center;
+      padding-right: 36px;
+    }
+    .field { margin-bottom: 10px; }
+
+    .section-label { font-size: 0.8rem; color: #64748b; margin: 14px 0 8px; font-weight: 600; }
+
+    /* Person cards (mobile-friendly list) */
+    .person-list { display: flex; flex-direction: column; gap: 8px; }
+    .scroll-panel {
+      max-height: 320px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      margin-top: 8px;
+      padding-right: 2px;
+    }
+    .person-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #0b1220;
+      border: 1px solid #233047;
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .person-card-info { flex: 1; min-width: 0; }
+    .person-name { font-weight: 600; color: #f1f5f9; font-size: 0.95rem; }
+    .person-sub { display: block; font-size: 0.75rem; color: #64748b; margin-top: 2px; }
+    .person-meta { font-size: 0.8rem; color: #94a3b8; margin-top: 4px; }
+
+    /* Pills & colors */
+    .ok { color: #34d399; }
+    .warn { color: #fbbf24; }
+    .bad { color: #fb7185; }
+    .pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .pill-cooling { color: #fbbf24; border-color: #7c5b17; background: #3a2d0d; }
+    .pill-ready { color: #34d399; border-color: #1f5a45; background: #0f2a22; }
+    .pill-sent { color: #34d399; border-color: #1f5a45; background: #0f2a22; }
+    .pill-pending { color: #fbbf24; border-color: #7c5b17; background: #3a2d0d; }
+    .pill-failed { color: #fb7185; border-color: #7f1d1d; background: #3b1219; }
+
+    /* Messages */
+    .flash {
+      min-height: 1.2em;
+      font-size: 0.875rem;
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      display: none;
+    }
+    .flash:not(:empty) { display: block; }
+    .flash.ok { color: #34d399; background: #0f2a22; border: 1px solid #1f5a45; }
+    .flash.bad { color: #fb7185; background: #3b1219; border: 1px solid #7f1d1d; }
+    .empty {
+      padding: 20px 14px;
+      text-align: center;
+      color: #64748b;
+      font-size: 0.9rem;
+      background: #0b1220;
+      border-radius: 12px;
+      border: 1px dashed #334155;
+    }
+
+    /* Collapsible sections (not the top nav menu) */
+    .wrap details {
+      border: 1px solid #334155;
+      border-radius: 12px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+    .wrap details > summary {
+      padding: 14px 16px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: #cbd5e1;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #1e293b;
+      min-height: 48px;
+    }
+    .wrap details > summary::-webkit-details-marker { display: none; }
+    .wrap details > summary::after { content: '▾'; color: #64748b; font-size: 0.85rem; }
+    .wrap details[open] > summary::after { transform: rotate(180deg); }
+    .wrap details .details-body { padding: 14px 16px; border-top: 1px solid #334155; }
+
+    .warn-box {
+      background: #1c1910;
+      border: 1px solid #7c5b17;
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 0.85rem;
+      color: #fde68a;
+      margin-bottom: 12px;
+      line-height: 1.45;
+    }
+
+    /* SMS message cards */
+    .sms-card {
+      background: #0b1220;
+      border: 1px solid #233047;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 8px;
+    }
+    .sms-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .sms-card-msg { font-size: 0.875rem; color: #cbd5e1; word-break: break-word; }
+    .sms-card-foot { font-size: 0.75rem; color: #64748b; margin-top: 6px; }
+
+    /* Live arrival grid */
+    .live-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .live-head-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .live-count { font-size: 0.8rem; color: #64748b; }
+    .view-toggle {
+      display: flex;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .view-toggle button {
+      border: 0;
+      background: #1e293b;
+      color: #94a3b8;
+      padding: 6px 12px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      min-height: 32px;
+    }
+    .view-toggle button.active { background: #2563eb; color: #fff; }
+
+    /* Compact list — default for rush hour (many taps visible) */
+    .live-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: min(72vh, 620px);
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .live-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      background: #0b1220;
+      border: 1px solid #233047;
+      border-radius: 10px;
+      border-left: 3px solid #233047;
+    }
+    .live-row.tap-new {
+      border-left-color: #22c55e;
+      animation: rowFlash 1.2s ease;
+    }
+    @keyframes rowFlash {
+      0% { background: #0f2a22; }
+      100% { background: #0b1220; }
+    }
+    .live-row.unenrolled { border-left-color: #ea580c; }
+    .live-row-num {
+      width: 1.4rem;
+      font-size: 0.72rem;
+      color: #475569;
+      text-align: right;
+      flex-shrink: 0;
+    }
+    .live-row-thumb {
+      width: 42px;
+      height: 42px;
+      border-radius: 8px;
+      flex-shrink: 0;
+      object-fit: cover;
+      background: #1e293b;
+    }
+    .live-row-avatar {
+      width: 42px;
+      height: 42px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #64748b;
+      background: #1e293b;
+      flex-shrink: 0;
+    }
+    .live-row-main { flex: 1; min-width: 0; }
+    .live-row-name {
+      font-weight: 700;
+      font-size: 0.9rem;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .live-row-sub {
+      font-size: 0.72rem;
+      color: #64748b;
+      margin-top: 1px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .live-row-end {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 3px;
+      flex-shrink: 0;
+    }
+    .live-row-badges { display: flex; flex-wrap: wrap; gap: 3px; justify-content: flex-end; }
+    .live-row-time { font-size: 0.68rem; color: #475569; white-space: nowrap; }
+
+    /* Photo cards — optional zoom view */
+    .live-grid {
+      display: none;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 8px;
+      max-height: min(72vh, 620px);
+      overflow-y: auto;
+    }
+    .live-grid.active { display: grid; }
+    .live-list.active { display: flex; }
+    .live-list { display: none; }
+    @media (min-width: 600px) {
+      .live-grid.active { grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); }
+    }
+    .live-tap {
+      background: #0b1220;
+      border: 2px solid #233047;
+      border-radius: 12px;
+      overflow: hidden;
+      text-align: center;
+      transition: border-color 0.3s;
+    }
+    .live-tap.tap-new {
+      animation: tapFlash 1.4s ease;
+      border-color: #22c55e;
+    }
+    @keyframes tapFlash {
+      0% { border-color: #22c55e; box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.5); }
+      40% { box-shadow: 0 0 12px 2px rgba(34, 197, 94, 0.35); }
+      100% { border-color: #233047; box-shadow: none; }
+    }
+    .live-tap.unenrolled { border-color: #7c2d12; }
+    .live-tap-photo-wrap {
+      width: 100%;
+      aspect-ratio: 1;
+      background: #1e293b;
+      position: relative;
+      overflow: hidden;
+    }
+    .live-tap-photo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .live-tap-avatar {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.2rem;
+      font-weight: 800;
+      color: #475569;
+      background: linear-gradient(145deg, #1e293b, #0f172a);
+    }
+    .live-tap-body { padding: 8px 8px 10px; }
+    .live-tap-name {
+      font-weight: 700;
+      font-size: 0.88rem;
+      line-height: 1.25;
+      color: #f8fafc;
+      word-break: break-word;
+    }
+    .live-tap-id { font-size: 0.72rem; color: #64748b; margin-top: 3px; }
+    .live-tap-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      justify-content: center;
+      margin-top: 5px;
+    }
+    .live-tap-time { font-size: 0.68rem; color: #475569; margin-top: 4px; }
+    .role-student { color: #60a5fa; }
+    .role-teacher { color: #c084fc; }
+    .role-staff { color: #fbbf24; }
+    .event-in { color: #34d399; }
+    .event-out { color: #fb923c; }
+  </style>
+</head>
+<body>
+  <div class="page-top">
+    <div class="top-bar">
+      <h1>Gate monitor</h1>
+      <div class="top-bar-right">
+        <span class="live-dot">Live</span>
+        <details class="nav-menu">
+          <summary aria-label="Open menu">Menu</summary>
+          <nav class="nav-panel" aria-label="Main navigation">
+            <a class="nav-link" href="{{ enroll_url }}">Enroll &amp; queue</a>
+            <a class="nav-link" href="{{ directory_url }}">Directory</a>
+            <a class="nav-link" href="{{ attendance_monitor_url }}">Attendance log</a>
+            <a class="nav-link" href="{{ day_control_url }}">Day control</a>
+            {% if auth_enabled and auth_user %}
+            <a class="nav-link signout" href="{{ url_for('logout') }}">Sign out ({{ auth_user }})</a>
+            {% endif %}
+          </nav>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <!-- Scanner control -->
+    <div class="card">
+      <p id="statusLine" class="status-line">Loading…</p>
+      <button type="button" id="btnIngestToggle" class="btn btn-pause">Pause scanner</button>
+      <details style="margin-top:10px;">
+        <summary>Reset &amp; rules</summary>
+        <div class="details-body">
+          <p id="rulesLine" class="hint" style="margin-top:0;"></p>
+          <div class="btn-stack">
+            <button type="button" id="btnResetAllEpc" class="btn btn-warn-outline">Reset all card cooldowns</button>
+            <button type="button" id="btnReset" class="btn btn-danger">Reset tap / SMS runtime</button>
+          </div>
+        </div>
+      </details>
+      <div id="actionMsg" class="flash"></div>
+    </div>
+
+    <!-- Live arrivals — main guard view -->
+    <div class="card" style="padding:14px;">
+      <div class="live-head">
+        <h2 style="margin:0;">Live arrivals</h2>
+        <div class="live-head-right">
+          <span id="liveCount" class="live-count">—</span>
+          <div class="view-toggle" role="group" aria-label="View mode">
+            <button type="button" id="viewList" class="active">List</button>
+            <button type="button" id="viewCards">Photos</button>
+          </div>
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:12px;">
+        <input type="search" id="tapSearch" placeholder="Filter by name or ID…" aria-label="Filter arrivals">
+      </div>
+      <div id="liveEmpty" class="empty">Waiting for card taps…</div>
+      <div id="liveList" class="live-list active"></div>
+      <div id="liveGrid" class="live-grid"></div>
+    </div>
+
+    <!-- Unblock / cooldowns (collapsed) -->
+    <div class="card">
+      <details>
+        <summary>Unblock a card / cooldowns</summary>
+        <div class="details-body">
+          <div class="field">
+            <input type="search" id="personSearch" placeholder="Search name or ID…" aria-label="Search people">
+          </div>
+          <div class="field">
+            <select id="personPick" aria-label="Select a person">
+              <option value="">Choose a name…</option>
+            </select>
+          </div>
+          <button type="button" id="btnResetEpc" class="btn btn-primary">Allow selected</button>
+
+          <p class="section-label">Waiting now</p>
+          <div id="coolEmpty" class="empty">No blocked cards — everyone can tap now.</div>
+          <div id="coolList" class="person-list scroll-panel"></div>
+
+          <details style="margin-top:12px;">
+            <summary>Manual card ID (advanced)</summary>
+            <div class="details-body">
+              <div class="field">
+                <input type="search" id="epcInput" placeholder="Paste card ID if name not listed" autocomplete="off" inputmode="latin">
+              </div>
+            </div>
+          </details>
+          <div id="epcResetMsg" class="flash"></div>
+        </div>
+      </details>
+    </div>
+
+    <!-- Recent SMS -->
+    <div class="card">
+      <details>
+        <summary>Recent text messages</summary>
+        <div class="details-body" style="padding-top:0;">
+          <div id="smsEmpty" class="empty" style="margin-top:12px;">No recent messages.</div>
+          <div id="smsList" class="scroll-panel" style="margin-top:12px;"></div>
+        </div>
+      </details>
+    </div>
+
+  </div>
+
+  <script>
+    (function() {
+      var keyQ = {{ key_q|tojson }};
+      var resetQ = {{ reset_q|tojson }};
+      var ingestPaused = false;
+      var lastTopTapKey = '';
+      var lastPickKey = '';
+      var liveViewMode = 'list';
+
+      function selectedEpc() {
+        var pick = document.getElementById('personPick');
+        if (pick && pick.value) return pick.value;
+        return (document.getElementById('epcInput').value || '').trim();
+      }
+
+      function personRow(label, subId, meta, epc, btnText) {
+        return '<div class="person-card" data-epc="' + esc(epc) + '" data-haystack="' +
+          esc((label + ' ' + (subId || '') + ' ' + epc).toLowerCase()) + '">' +
+          '<div class="person-card-info">' +
+            '<div class="person-name">' + esc(label) + '</div>' +
+            (subId ? '<span class="person-sub">' + esc(subId) + '</span>' : '') +
+            (meta ? '<div class="person-meta">' + meta + '</div>' : '') +
+          '</div>' +
+          '<button type="button" class="btn btn-primary btn-sm reset-epc-btn" data-epc="' + esc(epc) +
+          '" data-label="' + esc(label) + '">' + esc(btnText || 'Allow') + '</button>' +
+        '</div>';
+      }
+
+      function initials(name) {
+        var parts = String(name || '?').trim().split(/\s+/).filter(Boolean);
+        if (!parts.length) return '?';
+        if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+        return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+      }
+
+      function fmtTapTime(iso) {
+        if (!iso) return '';
+        try {
+          var d = new Date(iso);
+          if (!isNaN(d.getTime())) {
+            return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          }
+        } catch (e) {}
+        return String(iso).slice(11, 19) || iso;
+      }
+
+      function roleLabel(role) {
+        var r = String(role || 'student').toLowerCase();
+        if (r === 'teacher') return 'Teacher';
+        if (r === 'staff') return 'Staff';
+        return 'Student';
+      }
+
+      function updatePersonPick(people) {
+        var pick = document.getElementById('personPick');
+        if (!pick) return;
+        var current = pick.value;
+        var pickKey = people.map(function(p) {
+          return (p.epc || '') + ':' + (p.display_label || p.display_name || p.student_name || '');
+        }).join('|');
+        if (pickKey === lastPickKey) return;
+        lastPickKey = pickKey;
+        pick.innerHTML = '<option value="">Choose a name…</option>' + people.map(function(p) {
+          var label = p.display_label || p.display_name || p.student_name || p.epc || 'Unknown';
+          return '<option value="' + esc(p.epc) + '" data-haystack="' +
+            esc((label + ' ' + (p.student_id || '') + ' ' + (p.epc || '')).toLowerCase()) + '">' +
+            esc(label) + '</option>';
+        }).join('');
+        if (current && people.some(function(p) { return p.epc === current; })) {
+          pick.value = current;
+        }
+        filterPersonLists();
+      }
+
+      function tapBadges(t) {
+        var role = String(t.person_role || 'student').toLowerCase();
+        var html = '<span class="pill role-' + esc(role) + '">' + esc(roleLabel(role)) + '</span>';
+        if (t.event === 'arrived') html += '<span class="pill event-in">IN</span>';
+        else if (t.event === 'left') html += '<span class="pill event-out">OUT</span>';
+        return html;
+      }
+
+      function tapThumb(t, name) {
+        if (t.photo_url) {
+          return '<img class="live-row-thumb" src="' + esc(t.photo_url) + '" alt="" loading="lazy">';
+        }
+        return '<div class="live-row-avatar">' + esc(initials(name)) + '</div>';
+      }
+
+      function renderLiveRow(t, idx, isNewTop) {
+        var name = t.display_name || t.student_name || 'Unknown';
+        var role = String(t.person_role || 'student').toLowerCase();
+        var cls = 'live-row';
+        if (idx === 0 && isNewTop) cls += ' tap-new';
+        if (!t.enrolled) cls += ' unenrolled';
+        var idLine = t.student_id || (t.epc || '').slice(-8);
+        return '<div class="' + cls + '">' +
+          '<span class="live-row-num">' + (idx + 1) + '</span>' +
+          tapThumb(t, name) +
+          '<div class="live-row-main">' +
+            '<div class="live-row-name">' + esc(name) + '</div>' +
+            '<div class="live-row-sub">' + esc(idLine) + '</div>' +
+          '</div>' +
+          '<div class="live-row-end">' +
+            '<div class="live-row-badges">' + tapBadges(t) + '</div>' +
+            '<span class="live-row-time">' + esc(fmtTapTime(t.created_at)) + '</span>' +
+          '</div>' +
+        '</div>';
+      }
+
+      function renderLiveCard(t, idx, isNewTop) {
+        var name = t.display_name || t.student_name || 'Unknown';
+        var role = String(t.person_role || 'student').toLowerCase();
+        var photo = t.photo_url
+          ? '<img class="live-tap-photo" src="' + esc(t.photo_url) + '" alt="" loading="lazy">'
+          : '<div class="live-tap-avatar">' + esc(initials(name)) + '</div>';
+        var cls = 'live-tap';
+        if (idx === 0 && isNewTop) cls += ' tap-new';
+        if (!t.enrolled) cls += ' unenrolled';
+        var idLine = t.student_id ? esc(t.student_id) : esc((t.epc || '').slice(-8));
+        return '<article class="' + cls + '">' +
+          '<div class="live-tap-photo-wrap">' + photo + '</div>' +
+          '<div class="live-tap-body">' +
+            '<div class="live-tap-name">' + esc(name) + '</div>' +
+            '<div class="live-tap-id">' + idLine + '</div>' +
+            '<div class="live-tap-meta">' +
+              '<span class="pill role-' + esc(role) + '">' + esc(roleLabel(role)) + '</span>' +
+              (t.event === 'arrived' ? '<span class="pill event-in">IN</span>' : '') +
+              (t.event === 'left' ? '<span class="pill event-out">OUT</span>' : '') +
+            '</div>' +
+            '<div class="live-tap-time">' + esc(fmtTapTime(t.created_at)) + '</div>' +
+          '</div></article>';
+      }
+
+      function setLiveView(mode) {
+        liveViewMode = mode === 'cards' ? 'cards' : 'list';
+        var list = document.getElementById('liveList');
+        var grid = document.getElementById('liveGrid');
+        var btnList = document.getElementById('viewList');
+        var btnCards = document.getElementById('viewCards');
+        if (list) list.classList.toggle('active', liveViewMode === 'list');
+        if (grid) grid.classList.toggle('active', liveViewMode === 'cards');
+        if (btnList) btnList.classList.toggle('active', liveViewMode === 'list');
+        if (btnCards) btnCards.classList.toggle('active', liveViewMode === 'cards');
+        renderLiveTaps(window._lastLiveTaps || [], false);
+      }
+
+      function renderLiveTaps(taps, isNewTop) {
+        var list = document.getElementById('liveList');
+        var grid = document.getElementById('liveGrid');
+        var empty = document.getElementById('liveEmpty');
+        var countEl = document.getElementById('liveCount');
+        var q = (document.getElementById('tapSearch').value || '').toLowerCase().trim();
+
+        var filtered = (taps || []).filter(function(t) {
+          if (!q) return true;
+          var hay = (
+            (t.display_name || '') + ' ' + (t.student_id || '') + ' ' +
+            (t.epc || '') + ' ' + (t.person_role || '')
+          ).toLowerCase();
+          return hay.indexOf(q) >= 0;
+        });
+
+        if (countEl) {
+          countEl.textContent = filtered.length + ' tap' + (filtered.length === 1 ? '' : 's');
+        }
+
+        if (!filtered.length) {
+          if (list) list.innerHTML = '';
+          if (grid) grid.innerHTML = '';
+          if (empty) {
+            empty.style.display = '';
+            empty.textContent = taps && taps.length
+              ? 'No arrivals match your filter.'
+              : 'Waiting for card taps…';
+          }
+          return;
+        }
+        if (empty) empty.style.display = 'none';
+
+        var render = liveViewMode === 'cards' ? renderLiveCard : renderLiveRow;
+        var html = filtered.map(function(t, idx) { return render(t, idx, isNewTop); }).join('');
+        if (liveViewMode === 'cards') {
+          if (grid) grid.innerHTML = html;
+          if (list) list.innerHTML = '';
+        } else {
+          if (list) list.innerHTML = html;
+          if (grid) grid.innerHTML = '';
+        }
+      }
+
+      function filterPersonLists() {
+        var q = (document.getElementById('personSearch').value || '').toLowerCase().trim();
+        document.querySelectorAll('#coolList .person-card, #recentList .person-card').forEach(function(el) {
+          var hay = (el.getAttribute('data-haystack') || '').toLowerCase();
+          el.style.display = !q || hay.indexOf(q) >= 0 ? '' : 'none';
+        });
+        var pick = document.getElementById('personPick');
+        if (!pick) return;
+        Array.prototype.forEach.call(pick.options, function(opt, idx) {
+          if (idx === 0) {
+            opt.hidden = false;
+            return;
+          }
+          var hay = (opt.getAttribute('data-haystack') || opt.textContent || '').toLowerCase();
+          opt.hidden = !!(q && hay.indexOf(q) < 0);
+        });
+      }
+
+      function fmtSecs(sec) {
+        var s = Math.max(0, Math.floor(Number(sec || 0)));
+        var hh = Math.floor(s / 3600);
+        var mm = Math.floor((s % 3600) / 60);
+        var ss = s % 60;
+        if (hh > 0) return hh + ' hr ' + mm + ' min';
+        if (mm > 0) return mm + ' min ' + ss + ' sec';
+        return ss + ' sec';
+      }
+
+      function fmtMs(ms) {
+        var s = Math.floor(Number(ms || 0) / 1000);
+        if (s >= 3600) {
+          var h = Math.round(s / 3600 * 10) / 10;
+          return h === 1 ? '1 hour' : h + ' hours';
+        }
+        if (s >= 60) return Math.floor(s / 60) + ' min';
+        return s + ' sec';
+      }
+
+      function smsPill(status) {
+        var s = String(status || '').toLowerCase();
+        if (s === 'sent') return '<span class="pill pill-sent">Sent</span>';
+        if (s === 'failed') return '<span class="pill pill-failed">Failed</span>';
+        return '<span class="pill pill-pending">Pending</span>';
+      }
+
+      function esc(s) {
+        return String(s || '').replace(/[&<>"']/g, function(c) {
+          return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
+        });
+      }
+
+      function setFlash(el, text, ok) {
+        if (!el) return;
+        el.textContent = text || '';
+        el.className = 'flash' + (text ? (ok ? ' ok' : ' bad') : '');
+      }
+
+      function updateIngestButton() {
+        var btn = document.getElementById('btnIngestToggle');
+        if (!btn) return;
+        if (ingestPaused) {
+          btn.textContent = '▶ Start scanner';
+          btn.className = 'btn btn-resume';
+        } else {
+          btn.textContent = '⏸ Pause scanner';
+          btn.className = 'btn btn-pause';
+        }
+      }
+
+      function renderCooldown(x) {
+        var rem = Number(x.remaining_seconds || 0);
+        var isCooling = rem > 0;
+        var statusHtml = isCooling
+          ? '<span class="pill pill-cooling">Waiting</span>'
+          : '<span class="pill pill-ready">Ready</span>';
+        var label = x.display_label || x.student_name || x.student_id || 'Unknown';
+        var hay = (label + ' ' + (x.student_id || '') + ' ' + (x.epc || '')).toLowerCase();
+        return {
+          epc: x.epc || '',
+          label: label,
+          hay: hay,
+          statusHtml: statusHtml,
+          waitText: isCooling ? fmtSecs(rem) + ' left' : 'Can tap now',
+          rem: rem
+        };
+      }
+
+      async function load() {
+        var res = await fetch('/api/dev/monitor?ts=' + Date.now() + keyQ);
+        var d = await res.json();
+        if (!d.ok) {
+          document.getElementById('statusLine').textContent = d.error || 'Could not load status.';
+          return;
+        }
+
+        ingestPaused = !!d.ingest_paused;
+        updateIngestButton();
+
+        var pending = d.sms_counts.pending || 0;
+        var sent = d.sms_counts.sent || 0;
+        var failed = d.sms_counts.failed || 0;
+        var parts = [];
+        parts.push(
+          'Scanner ' + (ingestPaused
+            ? '<span class="warn">paused</span>'
+            : '<span class="ok">running</span>')
+        );
+        if (d.attendance_forward_enabled) {
+          parts.push('Attendance <span class="ok">on</span>');
+        } else {
+          parts.push('<span class="bad">Attendance off</span>');
+        }
+        if (pending || failed) {
+          var smsBit = sent + ' texts sent';
+          if (pending) smsBit += ', <span class="warn">' + pending + ' waiting</span>';
+          if (failed) smsBit += ', <span class="bad">' + failed + ' failed</span>';
+          parts.push(smsBit);
+        }
+        document.getElementById('statusLine').innerHTML = parts.join(' · ');
+
+        var rules = document.getElementById('rulesLine');
+        if (rules) {
+          rules.textContent =
+            'Up to ' + (d.sms_daily_limit_per_phone || 2) + ' texts per parent per day. ' +
+            'Same card waits ' + fmtMs(d.debounce_ms || 0) + ' between taps. ' +
+            'Portal attendance is not deleted by reset.';
+        }
+
+        var recentTaps = d.recent_taps || [];
+        var topKey = recentTaps.length ? (recentTaps[0].created_at + ':' + recentTaps[0].epc) : '';
+        var isNewTop = !!(topKey && topKey !== lastTopTapKey && lastTopTapKey !== '');
+        lastTopTapKey = topKey;
+        window._lastLiveTaps = recentTaps;
+        renderLiveTaps(recentTaps, isNewTop);
+
+        var pickPeople = [];
+        var seenPick = {};
+        recentTaps.forEach(function(t) {
+          var epc = (t.epc || '').toUpperCase();
+          if (!epc || seenPick[epc]) return;
+          seenPick[epc] = true;
+          pickPeople.push(t);
+        });
+        (d.recent_people || []).forEach(function(p) {
+          var epc = (p.epc || '').toUpperCase();
+          if (!epc || seenPick[epc]) return;
+          seenPick[epc] = true;
+          pickPeople.push(p);
+        });
+        updatePersonPick(pickPeople);
+
+        var cooldowns = d.epc_cooldowns || [];
+        var coolList = document.getElementById('coolList');
+        var coolEmpty = document.getElementById('coolEmpty');
+        if (coolList) coolList.innerHTML = '';
+
+        if (!cooldowns.length) {
+          if (coolEmpty) coolEmpty.style.display = '';
+        } else {
+          if (coolEmpty) coolEmpty.style.display = 'none';
+          coolList.innerHTML = cooldowns.slice(0, 80).map(function(x) {
+            var c = renderCooldown(x);
+            return personRow(
+              c.label,
+              x.student_id || '',
+              c.statusHtml + ' · ' + esc(c.waitText),
+              c.epc,
+              'Allow'
+            );
+          }).join('');
+          filterPersonLists();
+        }
+
+        var smsRecent = (d.sms_recent || []).slice(0, 20);
+        var smsList = document.getElementById('smsList');
+        var smsEmpty = document.getElementById('smsEmpty');
+        if (smsList) smsList.innerHTML = '';
+
+        if (!smsRecent.length) {
+          if (smsEmpty) smsEmpty.style.display = '';
+        } else {
+          if (smsEmpty) smsEmpty.style.display = 'none';
+          smsList.innerHTML = smsRecent.map(function(x) {
+            var msg = (x.message || '').slice(0, 120);
+            var label = x.display_label || x.student_name || x.student_id || '—';
+            return '<div class="sms-card">' +
+              '<div class="sms-card-head">' +
+                '<span class="person-name">' + esc(label) + '</span>' +
+                smsPill(x.status) +
+              '</div>' +
+              '<div class="sms-card-msg">' + esc(msg) + '</div>' +
+              '<div class="sms-card-foot">' + esc(x.phone || '') + '</div>' +
+            '</div>';
+          }).join('');
+        }
+      }
+
+      async function setIngestPause(action) {
+        var btn = document.getElementById('btnIngestToggle');
+        if (btn) btn.disabled = true;
+        try {
+          var res = await fetch('/api/dev/pause_ingest' + resetQ, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: action })
+          });
+          var d = await res.json();
+          if (d.ok) {
+            var note = d.note || (d.ingest_paused ? 'Scanner paused.' : 'Scanner running.');
+            if (d.reader_service_synced === false) {
+              note += ' (Gate PC reader not connected.)';
+            }
+            setFlash(document.getElementById('actionMsg'), note, true);
+            load();
+          } else {
+            setFlash(document.getElementById('actionMsg'), 'Could not update scanner: ' + (d.error || 'unknown'), false);
+          }
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      }
+
+      async function resetRuntime() {
+        if (!confirm(
+          'Full reset?\n\n' +
+          '• Clears today\'s text limit (parents can get texts again)\n' +
+          '• Clears local tap history on this PC\n' +
+          '• Does NOT delete attendance on the school portal\n' +
+          '• Keeps student enrollment'
+        )) return;
+        var res = await fetch('/api/dev/reset_runtime' + resetQ, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}'
+        });
+        var d = await res.json();
+        if (d.ok) {
+          setFlash(document.getElementById('actionMsg'), 'Reset complete. Enrollment unchanged.', true);
+          load();
+        } else {
+          setFlash(document.getElementById('actionMsg'), 'Reset failed: ' + (d.error || 'unknown'), false);
+        }
+      }
+
+      async function resetEpcCooldown(epc, msgEl) {
+        epc = (epc || '').trim().toUpperCase().replace(/[^0-9A-F]/g, '');
+        if (!epc) {
+          setFlash(msgEl || document.getElementById('epcResetMsg'), 'Please choose a name first.', false);
+          return;
+        }
+        var res = await fetch('/api/dev/reset_epc_cooldown' + resetQ, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ epc: epc })
+        });
+        var d = await res.json();
+        if (d.ok) {
+          var who = (msgEl && msgEl.dataset && msgEl.dataset.lastLabel) || 'Card';
+          setFlash(msgEl || document.getElementById('epcResetMsg'), who + ' can tap again now.', true);
+          load();
+        } else {
+          setFlash(msgEl || document.getElementById('epcResetMsg'), 'Could not unblock: ' + (d.error || 'unknown'), false);
+        }
+      }
+
+      async function resetAllEpcCooldowns() {
+        if (!confirm('Unblock all cards?\n\nEveryone can tap their card again right away.')) return;
+        var res = await fetch('/api/dev/reset_epc_cooldown' + resetQ, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ all: true })
+        });
+        var d = await res.json();
+        if (d.ok) {
+          setFlash(document.getElementById('epcResetMsg'), 'All cards unblocked (' + (d.cleared || 0) + ').', true);
+          load();
+        } else {
+          setFlash(document.getElementById('epcResetMsg'), 'Could not unblock all: ' + (d.error || 'unknown'), false);
+        }
+      }
+
+      document.getElementById('btnIngestToggle').addEventListener('click', function() {
+        var willPause = !ingestPaused;
+        var msg = willPause
+          ? 'Pause the scanner?\n\nNew card taps will be ignored until you start it again.'
+          : 'Start the scanner?\n\nCard taps will be accepted again.';
+        if (!confirm(msg)) return;
+        setIngestPause(willPause ? 'pause' : 'resume');
+      });
+      document.getElementById('btnReset').addEventListener('click', resetRuntime);
+      document.getElementById('btnResetEpc').addEventListener('click', function() {
+        var msgEl = document.getElementById('epcResetMsg');
+        var pick = document.getElementById('personPick');
+        if (pick && pick.selectedIndex > 0) {
+          msgEl.dataset.lastLabel = pick.options[pick.selectedIndex].text;
+        } else {
+          msgEl.dataset.lastLabel = selectedEpc();
+        }
+        resetEpcCooldown(selectedEpc(), msgEl);
+      });
+      document.getElementById('btnResetAllEpc').addEventListener('click', resetAllEpcCooldowns);
+      document.getElementById('personSearch').addEventListener('input', filterPersonLists);
+      document.getElementById('tapSearch').addEventListener('input', function() {
+        renderLiveTaps(window._lastLiveTaps || [], false);
+      });
+      document.getElementById('viewList').addEventListener('click', function() { setLiveView('list'); });
+      document.getElementById('viewCards').addEventListener('click', function() { setLiveView('cards'); });
+
+      document.addEventListener('click', function(ev) {
+        var t = ev.target;
+        if (!t || !t.classList) return;
+        if (t.classList.contains('reset-epc-btn')) {
+          var msgEl = document.getElementById('epcResetMsg');
+          msgEl.dataset.lastLabel = t.getAttribute('data-label') || t.getAttribute('data-epc') || '';
+          resetEpcCooldown(t.getAttribute('data-epc'), msgEl);
+        }
+      });
+
+      document.querySelectorAll('.nav-panel a').forEach(function(a) {
+        a.addEventListener('click', function() {
+          var menu = a.closest('details.nav-menu');
+          if (menu) menu.open = false;
+        });
+      });
+
+      load();
+      setInterval(load, 1000);
+    })();
+  </script>
+</body>
+</html>

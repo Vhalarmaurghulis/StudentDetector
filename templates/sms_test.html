@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14253d">
+  <title>Send Test SMS — Batangas Christian School</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='bcs_theme.css') }}">
+  <style>
+    .wrap { max-width: 560px; margin: 0 auto; }
+    .panel {
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 1.15rem;
+      margin-top: 1rem;
+      box-shadow: var(--shadow);
+    }
+    label {
+      display: block;
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 0.35rem;
+      color: var(--navy);
+    }
+    .field-hint { color: var(--muted); font-size: 0.8rem; margin: -0.2rem 0 0.5rem; }
+    input, select, textarea, button {
+      font: inherit;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line);
+      background: var(--white);
+      color: var(--ink);
+      padding: 0.55rem 0.7rem;
+      width: 100%;
+    }
+    input, select { min-height: 44px; }
+    textarea { min-height: 88px; resize: vertical; }
+    button {
+      width: auto;
+      cursor: pointer;
+      font-weight: 600;
+      background: var(--soft);
+      color: var(--navy);
+    }
+    button.primary {
+      width: 100%;
+      background: var(--navy);
+      border-color: var(--navy);
+      color: #fff;
+      font-size: 1rem;
+      padding: 0.7rem 1rem;
+      margin-top: 0.5rem;
+    }
+    button.primary:hover:not(:disabled) { background: var(--navy-deep); }
+    button.secondary {
+      width: 100%;
+      margin-top: 0.5rem;
+      background: transparent;
+      border-color: var(--line);
+    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .msg {
+      margin-top: 0.75rem;
+      font-size: 0.9rem;
+      padding: 0.6rem 0.75rem;
+      border-radius: var(--radius-sm);
+      display: none;
+    }
+    .msg.show { display: block; }
+    .msg.ok { background: var(--ok-soft); color: var(--ok); }
+    .msg.err { background: var(--err-soft); color: var(--err); }
+    .msg.info { background: var(--soft); color: var(--navy-mid); }
+    .status-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      padding: 0.75rem;
+      margin-top: 0.75rem;
+      font-size: 0.9rem;
+      display: none;
+    }
+    .status-card.show { display: block; }
+    .status-card li { margin: 0.25rem 0; }
+    .status-ok { color: var(--ok); }
+    .status-warn { color: var(--warn); }
+    details {
+      margin-top: 1.25rem;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--white);
+      box-shadow: var(--shadow);
+    }
+    details summary {
+      cursor: pointer;
+      padding: 0.75rem 1rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    details .inner { padding: 0 1rem 1rem; }
+    .log {
+      background: var(--navy-deep);
+      border: 1px solid var(--navy-mid);
+      border-radius: 6px;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.75rem;
+      height: 200px;
+      overflow: auto;
+      padding: 0.5rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #e8edf4;
+    }
+    .log .out { color: #5eead4; }
+    .log .in { color: #86efac; }
+    .log .info { color: #94a3b8; }
+    .log .err { color: #fecaca; }
+    .note {
+      color: var(--muted);
+      font-size: 0.82rem;
+      margin-top: 1rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body class="bcs-app">
+  <header class="bcs-top">
+    <div class="bcs-top-inner" style="max-width:560px;">
+      <a class="bcs-brand" href="https://bcs-edu.com/" target="_blank" rel="noopener">
+        <img class="bcs-brand-logo" src="{{ url_for('static', filename='bcs-logo.png') }}" alt="Batangas Christian School">
+        <div class="bcs-brand-text">
+          <div class="bcs-brand-name">Batangas Christian School</div>
+          <div class="bcs-brand-tag">SMS modem test</div>
+        </div>
+      </a>
+      <nav class="bcs-nav">
+        <a href="{{ classic_enroll_url }}">Enroll UI</a>
+      </nav>
+    </div>
+  </header>
+  <div class="bcs-wrap" style="max-width:560px;">
+    <h1 class="bcs-page-title">Send Test SMS</h1>
+    <p class="bcs-page-sub">Uses the <strong>same SMS path as the gate</strong> when a student taps. You can test while school is running.</p>
+
+    <div class="panel">
+      <label for="modemPick">Which SMS modem?</label>
+      <p class="field-hint">Usually leave as Modem 1. Use Modem 2 only if you have two modems.</p>
+      <select id="modemPick">
+        <option value="">Loading…</option>
+      </select>
+
+      <label for="phone" style="margin-top:1rem;">Mobile number</label>
+      <p class="field-hint">Enter the number that should receive the test text (e.g. 09XXXXXXXXX).</p>
+      <input id="phone" type="tel" placeholder="09XXXXXXXXX" inputmode="tel" autocomplete="tel">
+
+      <label for="smsBody" style="margin-top:1rem;">Message</label>
+      <textarea id="smsBody">Test message from StudentDetector — your SMS modem is working.</textarea>
+
+      <button type="button" class="primary" id="btnSendSms">Send test SMS</button>
+      <button type="button" class="secondary" id="btnCheckModem">Check modem status</button>
+
+      <div id="smsMsg" class="msg"></div>
+      <ul id="statusCard" class="status-card"></ul>
+    </div>
+
+    <p class="note">Make sure the Serial-Ethernet Bridge apps are running on this server before testing.</p>
+    <p class="bcs-footer-note"><a href="https://bcs-edu.com/" target="_blank" rel="noopener">bcs-edu.com</a></p>
+
+    <details>
+      <summary>Advanced — for IT staff only</summary>
+      <div class="inner">
+        <p class="field-hint" style="margin-bottom:0.5rem;">Technical log and raw modem commands.</p>
+        <div class="row" style="display:flex; gap:0.5rem; margin-bottom:0.5rem;">
+          <input id="atCmd" type="text" placeholder="AT+CSQ" style="flex:1;">
+          <button type="button" id="btnSendAt" style="width:auto;">Send</button>
+        </div>
+        <button type="button" id="btnClearLog" style="width:100%; margin-bottom:0.5rem;">Clear log</button>
+        <div class="log" id="logBox"></div>
+      </div>
+    </details>
+  </div>
+
+  <script>
+  (function () {
+    const API = '/api/sms-test';
+    const $ = (id) => document.getElementById(id);
+    let endpoints = [];
+    let logLines = [];
+
+    function esc(s) {
+      return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    function showMsg(el, text, kind) {
+      el.textContent = text || '';
+      el.className = 'msg' + (text ? ' show ' + (kind || '') : '');
+    }
+
+    function fmtTime(ts) {
+      try { return new Date(ts * 1000).toLocaleTimeString(); } catch (_) { return ''; }
+    }
+
+    function renderLog(lines) {
+      if (lines) logLines = lines;
+      const box = $('logBox');
+      if (!box) return;
+      box.innerHTML = logLines.map((line) => {
+        const cls = line.direction || 'info';
+        const prefix = cls === 'out' ? '>> ' : cls === 'in' ? '<< ' : '— ';
+        return `<div class="${esc(cls)}">[${esc(fmtTime(line.ts))}] ${prefix}${esc(line.text)}</div>`;
+      }).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function selectedEndpoint() {
+      const idx = parseInt($('modemPick').value || '0', 10);
+      return endpoints[idx] || endpoints[0] || null;
+    }
+
+    function endpointBody() {
+      const ep = selectedEndpoint();
+      if (!ep) return {};
+      return { host: ep.host, port: ep.port };
+    }
+
+    async function loadStatus() {
+      const r = await fetch(API + '/status', { credentials: 'same-origin' });
+      const data = await r.json();
+      endpoints = data.endpoints || [];
+      const pick = $('modemPick');
+      pick.innerHTML = '';
+      if (!endpoints.length) {
+        pick.innerHTML = '<option value="">No modem configured</option>';
+        showMsg($('smsMsg'), 'No SMS modem in config. Ask IT to set up sms_bridge.', 'err');
+        return;
+      }
+      endpoints.forEach((ep, i) => {
+        const opt = document.createElement('option');
+        opt.value = String(i);
+        opt.textContent = ep.label || ('Modem ' + (i + 1));
+        pick.appendChild(opt);
+      });
+      renderLog(data.lines || []);
+    }
+
+    $('btnSendSms').addEventListener('click', async () => {
+      const phone = $('phone').value.trim();
+      const message = $('smsBody').value.trim();
+      const ep = endpointBody();
+      if (!ep.host) {
+        showMsg($('smsMsg'), 'No modem configured.', 'err');
+        return;
+      }
+      if (!phone) {
+        showMsg($('smsMsg'), 'Please enter a mobile number.', 'err');
+        return;
+      }
+      if (!message) {
+        showMsg($('smsMsg'), 'Please enter a message.', 'err');
+        return;
+      }
+      $('btnSendSms').disabled = true;
+      $('statusCard').className = 'status-card';
+        showMsg($('smsMsg'), 'Sending… same as gate SMS (about 5 seconds).', 'info');
+      try {
+        const r = await fetch(API + '/sms', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ ...ep, phone, message }),
+        });
+        const data = await r.json();
+        renderLog(data.lines || []);
+        if (!data.ok) {
+          showMsg($('smsMsg'), 'Could not send. Check that the bridge app is running and the SIM has load.', 'err');
+          return;
+        }
+        showMsg($('smsMsg'), 'Sent! Check the phone — the text should arrive in a few seconds.', 'ok');
+      } catch (e) {
+        showMsg($('smsMsg'), 'Error: ' + e, 'err');
+      } finally {
+        $('btnSendSms').disabled = false;
+      }
+    });
+
+    $('btnCheckModem').addEventListener('click', async () => {
+      const ep = endpointBody();
+      if (!ep.host) {
+        showMsg($('smsMsg'), 'No modem configured.', 'err');
+        return;
+      }
+      $('btnCheckModem').disabled = true;
+      showMsg($('smsMsg'), 'Checking modem…', 'info');
+      $('statusCard').className = 'status-card';
+      try {
+        const r = await fetch(API + '/check', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify(ep),
+        });
+        const data = await r.json();
+        renderLog(data.lines || []);
+        if (!data.ok) {
+          showMsg($('smsMsg'), data.error || 'Check failed', 'err');
+          return;
+        }
+        const s = data.status || {};
+        const cls = s.ok ? 'status-ok' : 'status-warn';
+        $('statusCard').innerHTML =
+          '<li class="' + cls + '"><strong>SIM:</strong> ' + esc(s.sim) + '</li>' +
+          '<li class="' + cls + '"><strong>Network:</strong> ' + esc(s.network) + '</li>' +
+          '<li class="' + cls + '"><strong>Signal:</strong> ' + esc(s.signal) + '</li>';
+        $('statusCard').className = 'status-card show';
+        showMsg($('smsMsg'), s.ok ? 'Modem looks ready to send SMS.' : 'Modem may have a problem — see status below.', s.ok ? 'ok' : 'err');
+      } catch (e) {
+        showMsg($('smsMsg'), 'Error: ' + e, 'err');
+      } finally {
+        $('btnCheckModem').disabled = false;
+      }
+    });
+
+    $('btnSendAt').addEventListener('click', async () => {
+      const command = ($('atCmd').value || '').trim();
+      if (!command) return;
+      const ep = endpointBody();
+      const r = await fetch(API + '/at', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ ...ep, command }),
+      });
+      const data = await r.json();
+      renderLog(data.lines || []);
+    });
+
+    $('btnClearLog').addEventListener('click', async () => {
+      await fetch(API + '/log', { method: 'DELETE', credentials: 'same-origin' });
+      renderLog([]);
+    });
+
+    loadStatus();
+  })();
+  </script>
+</body>
+</html>

@@ -129,6 +129,7 @@ copy /y "installer\client\run_client_scanner_dev.bat" "installer\client_package\
 copy /y "installer\client\run_client_scanner_prod.bat" "installer\client_package\run_client_scanner_prod.bat" >nul
 copy /y "installer\client\run_student_detector_display.bat" "installer\client_package\run_student_detector_display.bat" >nul
 copy /y "installer\client\StudentDetectorClientLauncher.bat" "installer\client_package\StudentDetectorClientLauncher.bat" >nul
+copy /y "installer\client\CLIENT_DEPLOY.txt" "installer\client_package\CLIENT_DEPLOY.txt" >nul
 copy /y "requirements.txt" "installer\client_package\requirements.txt" >nul
 
 echo [5/5] Building setup package (.exe) with Inno Setup...

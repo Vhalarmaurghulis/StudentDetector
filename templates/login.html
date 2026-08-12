@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14253d">
+  <title>Sign in — Batangas Christian School</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='bcs_theme.css') }}">
+  <style>
+    body.bcs-app {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.25rem;
+    }
+    .card {
+      width: min(420px, 100%);
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 1.6rem 1.5rem 1.5rem;
+      box-shadow: var(--shadow);
+    }
+    .card-brand {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      margin-bottom: 1.25rem;
+    }
+    .card-brand img {
+      width: 3.25rem;
+      height: auto;
+    }
+    .card-brand h1 {
+      margin: 0;
+      font-family: var(--font-brand);
+      font-size: 1.2rem;
+      font-weight: 650;
+      color: var(--navy);
+      line-height: 1.2;
+    }
+    .card-brand .tag {
+      margin: 0.2rem 0 0;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .hint {
+      margin: 0 0 1.15rem;
+      font-size: 0.875rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-bottom: 0.35rem;
+      color: var(--navy-mid);
+    }
+    input[type="text"],
+    input[type="password"] {
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      margin-bottom: 0.85rem;
+      font-size: 0.95rem;
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      color: var(--ink);
+      font-family: inherit;
+    }
+    input:focus {
+      outline: none;
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px rgba(184, 146, 42, 0.18);
+    }
+    button {
+      width: 100%;
+      padding: 0.7rem;
+      font-size: 0.95rem;
+      font-weight: 700;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: var(--navy);
+      color: #fff;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    button:hover { background: var(--navy-deep); }
+    .error {
+      background: var(--err-soft);
+      border: 1px solid #fecaca;
+      color: var(--err);
+      padding: 0.55rem 0.75rem;
+      border-radius: var(--radius-sm);
+      margin-bottom: 1rem;
+      font-size: 0.875rem;
+    }
+    .site-link {
+      display: block;
+      text-align: center;
+      margin-top: 1rem;
+      font-size: 0.8rem;
+      color: var(--gold);
+    }
+  </style>
+</head>
+<body class="bcs-app">
+  <div class="card">
+    <div class="card-brand">
+      <img src="{{ url_for('static', filename='bcs-logo.png') }}" alt="Batangas Christian School">
+      <div>
+        <h1>Batangas Christian School</h1>
+        <p class="tag">Gate attendance sign-in</p>
+      </div>
+    </div>
+    <p class="hint">Sign in to manage enrollments, day control, and attendance. Client scanners keep working without this login.</p>
+    {% if error %}
+    <div class="error" role="alert">{{ error }}</div>
+    {% endif %}
+    <form method="post" action="{{ url_for('login') }}">
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+      <label for="username">Username</label>
+      <input id="username" name="username" type="text" autocomplete="username" required autofocus>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <button type="submit">Sign in</button>
+    </form>
+    <a class="site-link" href="https://bcs-edu.com/" target="_blank" rel="noopener">bcs-edu.com</a>
+  </div>
+</body>
+</html>

@@ -1,6 +1,7 @@
 # Step 2 — Test SQL Server contact (Phase 2)
 
-Phase 2 is in place: when an **enrolled** student taps, we look up **Contact** from SQL Server (StudentManagementDB) and send SMS to that number.
+Phase 2 is in place: when an **enrolled** person taps (student/teacher/staff), we look up **Contact** from SQL Server (StudentManagementDB) and send SMS to that number.
+For teacher/staff only, if Contact is missing, the app falls back to `sms_bridge.management_phones` (if configured).
 
 ---
 
@@ -25,13 +26,19 @@ Phase 2 is in place: when an **enrolled** student taps, we look up **Contact** f
    python reader_service.py
    ```
 
-2. **Wave Daniel’s tag** (or any enrolled student who has a Contact in SQL Server).
+2. **Wave an enrolled tag** (student/teacher/staff with Contact in SQL Server).
 
-   - You should see `[TAP] EPC=... -> Daniel (2024-001)`.
+   - You should see `[TAP] EPC=... -> Name (ID)`.
    - Then **`[SMS] queued`** — the number used is from SQL Server **Contact** for that **StudentId**, not from `notify_number` in config.
    - Then **`[SMS] sent to <that number>`** after the delay.
 
 3. **Check** — The phone for that Contact receives the SMS.
+
+### Teacher/staff fallback check (optional)
+
+- If a teacher/staff record has no Contact, set `sms_bridge.management_phones` in config.
+- Wave that teacher/staff tag.
+- You should see SMS queued to the management number(s).
 
 ---
 
@@ -39,8 +46,8 @@ Phase 2 is in place: when an **enrolled** student taps, we look up **Contact** f
 
 | What you see | What to check |
 |--------------|----------------|
-| No `[SMS] queued` for Daniel | SQL Server: `sql_server.enabled: true`, password set, and a row in **Students** with `StudentId = '2024-001'` and non-empty **Contact**. |
-| Still sends to 09288334687 only | That’s the legacy fallback: SQL Server lookup returned no contact (wrong password, wrong host, or no matching row). Check config and DB. |
+| No `[SMS] queued` | SQL Server: `sql_server.enabled: true`, password set, and a row in **Students** with matching `StudentId` and non-empty **Contact**. |
+| Teacher/staff SMS goes to management number | Expected only when teacher/staff Contact is missing. Add Contact in SQL Server to send directly to assigned contact. |
 | Connection / driver errors | ODBC Driver 18 installed; `config.yaml` has correct host, database, user; firewall allows port 1433. |
 | Wrong table/columns | Set in config: `students_table`, `student_id_column`, `contact_column` to match your schema. |
 

@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Bulk Enroll — StudentDetector</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --ok: #238636;
+      --warn: #d29922;
+      --danger: #da3633;
+      --radius: 8px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 1rem; }
+    .top {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap;
+    }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .sub { color: var(--muted); font-size: 0.9rem; margin: 0.35rem 0 0; max-width: 42rem; }
+    .badge {
+      display: inline-block; font-size: 0.7rem; font-weight: 700;
+      padding: 0.2rem 0.5rem; border-radius: 999px; letter-spacing: 0.03em;
+      background: #1f6feb33; color: #79c0ff; border: 1px solid #388bfd66;
+    }
+    .badge.warn { background: #d2992222; color: #e3b341; border-color: #d2992266; }
+    .badge.ok { background: #23863633; color: #3fb950; border-color: #23863666; }
+    .badge.danger { background: #da363333; color: #ff7b72; border-color: #da363366; }
+    .links a { color: var(--accent); text-decoration: none; font-size: 0.85rem; font-weight: 600; }
+    .links a:hover { text-decoration: underline; }
+    .banner {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 0.85rem 1rem; margin-bottom: 1rem;
+      display: flex; gap: 1rem; flex-wrap: wrap; align-items: center;
+    }
+    .banner .live { font-family: ui-monospace, Consolas, monospace; font-size: 0.95rem; word-break: break-all; }
+    .banner .muted { color: var(--muted); font-size: 0.85rem; }
+    .steps {
+      display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap;
+    }
+    .step-btn {
+      border: 1px solid var(--border); background: #21262d; color: var(--text);
+      padding: 0.55rem 1rem; border-radius: 999px; cursor: pointer; font-weight: 600; font-size: 0.9rem;
+    }
+    .step-btn.active { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+    .panel {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 1rem; margin-bottom: 1rem;
+    }
+    .panel h2 { margin: 0 0 0.35rem; font-size: 1.05rem; }
+    .panel .hint { color: var(--muted); font-size: 0.85rem; margin: 0 0 0.85rem; }
+    .row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.75rem; }
+    label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+    input, select, button, textarea {
+      font: inherit; border-radius: 6px; border: 1px solid var(--border);
+      background: #0d1117; color: var(--text); padding: 0.45rem 0.65rem;
+    }
+    input, select { min-height: 38px; }
+    button {
+      background: #21262d; cursor: pointer; font-weight: 600;
+    }
+    button.primary { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+    button.ok { background: var(--ok); border-color: var(--ok); color: #fff; }
+    button.danger { background: transparent; border-color: var(--danger); color: #ff7b72; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 0.45rem 0.4rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    tr.selected { background: #1f6feb22; }
+    tr:hover { background: #21262d88; }
+    .mono { font-family: ui-monospace, Consolas, monospace; font-size: 0.8rem; word-break: break-all; }
+    .status { font-size: 0.7rem; font-weight: 700; padding: 0.15rem 0.4rem; border-radius: 4px; }
+    .status.pending { background: #d2992233; color: #e3b341; }
+    .status.assigned { background: #23863633; color: #3fb950; }
+    .grid2 {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;
+    }
+    @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+    .roster-list {
+      max-height: 320px; overflow: auto; border: 1px solid var(--border);
+      border-radius: 6px; background: #0d1117;
+    }
+    .roster-item {
+      display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--border);
+      border-radius: 0; background: transparent; padding: 0.55rem 0.65rem; cursor: pointer;
+    }
+    .roster-item:hover, .roster-item.active { background: #1f6feb33; }
+    .roster-item .name { font-weight: 600; }
+    .roster-item .meta { color: var(--muted); font-size: 0.8rem; }
+    .assign-card {
+      border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 0.85rem; background: #0d1117;
+    }
+    .msg {
+      margin: 0.5rem 0 0; font-size: 0.9rem; padding: 0.5rem 0.65rem;
+      border-radius: 6px; display: none;
+    }
+    .msg.show { display: block; }
+    .msg.ok { background: #23863633; color: #3fb950; }
+    .msg.err { background: #da363333; color: #ff7b72; }
+    .msg.info { background: #1f6feb22; color: #79c0ff; }
+    .warn-box {
+      background: #d2992218; border: 1px solid #d2992266; color: #e3b341;
+      padding: 0.55rem 0.75rem; border-radius: 6px; font-size: 0.85rem; margin-bottom: 0.75rem;
+    }
+    .empty { color: var(--muted); padding: 1rem 0; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>Bulk Enroll <span class="badge">DESK</span>
+          {% if not attendance_forward_enabled %}
+          <span class="badge ok">NO SMS</span>
+          {% else %}
+          <span class="badge danger">ATTENDANCE ON</span>
+          {% endif %}
+        </h1>
+        <p class="sub">Wave tags for a class (auto names like NEW-…). Then assign each tag to a student from Hostinger (bcs-edu.com). Production gate on :5050 is separate.</p>
+      </div>
+      <div class="links">
+        <a href="{{ enroll_test_url }}">Enrollment test</a>
+        · <a href="{{ classic_enroll_url }}">Classic enroll</a>
+        {% if auth_enabled and auth_user %}
+        · <a href="{{ url_for('logout') }}">Log out</a>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if attendance_forward_enabled %}
+    <div class="warn-box">
+      Attendance forwarding is ON for this Enroll UI config. Desk waves may send SMS / hit the gate display.
+      Use <code>run_enroll_ui_bulk.bat</code> with <code>config.bulk_enroll.yaml</code> instead.
+    </div>
+    {% endif %}
+
+    <div class="banner" id="liveBanner">
+      <div>
+        <div class="muted">Last scanned</div>
+        <div class="live" id="lastScan">—</div>
+      </div>
+      <div>
+        <div class="muted">Pending in queue</div>
+        <div><strong id="pendingCount">0</strong></div>
+      </div>
+      <div>
+        <div class="muted">Portal roster</div>
+        <div id="portalStatus">
+          {% if portal_people_enabled %}
+          <span class="badge ok">CONFIGURED</span>
+          {% else %}
+          <span class="badge warn">NOT CONFIGURED</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="steps">
+      <button type="button" class="step-btn active" data-phase="capture" id="btnPhaseCapture">1. Capture tags</button>
+      <button type="button" class="step-btn" data-phase="assign" id="btnPhaseAssign">2. Assign to students</button>
+    </div>
+
+    <!-- CAPTURE -->
+    <section class="panel" id="phaseCapture">
+      <h2>Capture class tags</h2>
+      <p class="hint">Start the desk scanner (<code>run_client_scanner_bulk.bat</code>), then wave each tag once. Tags get auto names and land in the pending queue — no SMS.</p>
+      <div class="row">
+        <button type="button" class="danger" id="btnClearPending">Clear pending queue</button>
+        <button type="button" id="btnRefresh">Refresh</button>
+        <span class="muted" id="captureHint"></span>
+      </div>
+      <div style="overflow:auto; max-height:480px;">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Tag</th>
+              <th>Status</th>
+              <th>EPC</th>
+              <th>Queued</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="captureBody">
+            <tr><td colspan="6" class="empty">Waiting for scans…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ASSIGN -->
+    <section class="panel" id="phaseAssign" hidden>
+      <h2>Assign tags to people</h2>
+      <p class="hint">
+        People list comes from Hostinger (<strong>Admin → Classes</strong> for students;
+        Teachers/Staff directory for employees). Saving also pushes into
+        <strong>Admin → RFID Enroll</strong> and sets the portal RFID tag immediately.
+      </p>
+
+      <div class="row">
+        <div>
+          <label for="roleSelect">Role</label><br>
+          <select id="roleSelect" style="min-width:140px">
+            <option value="student" selected>Student</option>
+            <option value="teacher">Teacher</option>
+            <option value="staff">Staff</option>
+          </select>
+        </div>
+        <div style="flex:1; min-width:220px;" id="classSelectWrap">
+          <label for="classSelect">Class / section (students)</label><br>
+          <select id="classSelect" style="width:100%; min-width:220px">
+            <option value="">Loading classes…</option>
+          </select>
+        </div>
+        <div>
+          <label for="rosterSearch">Search</label><br>
+          <input id="rosterSearch" type="search" placeholder="Name or ID…" style="min-width:160px">
+        </div>
+        <div>
+          <label>&nbsp;</label><br>
+          <label style="display:inline-flex; align-items:center; gap:0.35rem; color:var(--text);">
+            <input type="checkbox" id="unassignedOnly" checked> Hide already has RFID
+          </label>
+        </div>
+        <div>
+          <label>&nbsp;</label><br>
+          <button type="button" class="primary" id="btnLoadRoster">Load roster</button>
+        </div>
+      </div>
+      <div class="muted" id="yearHint" style="font-size:0.8rem; margin-bottom:0.5rem;"></div>
+      <div id="rosterMsg" class="msg"></div>
+
+      <div class="grid2">
+        <div>
+          <h2 style="font-size:0.95rem;">Pending tags</h2>
+          <div style="overflow:auto; max-height:360px;">
+            <table>
+              <thead>
+                <tr><th>Tag</th><th>EPC</th></tr>
+              </thead>
+              <tbody id="assignTagBody">
+                <tr><td colspan="2" class="empty">No pending tags</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h2 style="font-size:0.95rem;" id="rosterHeading">Students from portal</h2>
+          <div class="roster-list" id="rosterList">
+            <div class="empty" style="padding:0.75rem;">Select a class section, then Load roster.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="assign-card" style="margin-top:1rem;">
+        <div class="row" style="margin-bottom:0.5rem;">
+          <div style="flex:1;">
+            <div class="muted">Selected tag</div>
+            <div class="mono" id="selTag">—</div>
+          </div>
+          <div style="flex:1;">
+            <div class="muted">Selected person</div>
+            <div id="selStudent">—</div>
+          </div>
+        </div>
+        <div id="rfidWarn" class="warn-box" style="display:none;"></div>
+        <div id="photoWarn" class="warn-box" style="display:none;"></div>
+        <div class="row" style="align-items:flex-end;">
+          <div>
+            <label for="assignPhoto">Photo (optional if missing on portal)</label><br>
+            <input type="file" id="assignPhoto" accept="image/jpeg,image/png,image/webp,image/gif">
+          </div>
+          <button type="button" class="ok" id="btnSaveAssign" disabled>Save enrollment</button>
+          <button type="button" id="btnSkipNext">Next tag</button>
+        </div>
+        <div id="assignMsg" class="msg"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+  (function () {
+    const portalEnabled = {{ 'true' if portal_people_enabled else 'false' }};
+    let phase = 'capture';
+    let items = [];
+    let selectedEpc = null;
+    let selectedPerson = null;
+    let roster = [];
+
+    const $ = (id) => document.getElementById(id);
+
+    function showMsg(el, text, kind) {
+      el.textContent = text || '';
+      el.className = 'msg' + (text ? ' show ' + (kind || 'info') : '');
+    }
+
+    function setPhase(p) {
+      phase = p;
+      $('phaseCapture').hidden = p !== 'capture';
+      $('phaseAssign').hidden = p !== 'assign';
+      $('btnPhaseCapture').classList.toggle('active', p === 'capture');
+      $('btnPhaseAssign').classList.toggle('active', p === 'assign');
+      if (p === 'assign') {
+        renderAssignTags();
+        if (portalEnabled) loadClasses();
+      }
+    }
+
+    document.querySelectorAll('.step-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setPhase(btn.dataset.phase));
+    });
+
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[c]);
+    }
+
+    function shortEpc(epc) {
+      const e = String(epc || '');
+      return e.length > 28 ? e.slice(0, 14) + '…' + e.slice(-8) : e;
+    }
+
+    async function refreshSession() {
+      try {
+        const r = await fetch('/api/bulk/session?include_assigned=0', { credentials: 'same-origin' });
+        const data = await r.json();
+        if (!data.ok) return;
+        items = data.items || [];
+        $('pendingCount').textContent = String(data.pending_count || 0);
+        const last = data.last_epc || (items[0] && items[0].epc) || '';
+        if (last) {
+          const match = items.find((x) => x.epc === last);
+          const label = match && match.tag_label ? match.tag_label + ' — ' : '';
+          $('lastScan').textContent = label + last;
+        }
+        $('captureHint').textContent = items.length
+          ? items.length + ' pending tag(s) ready to assign'
+          : 'Wave tags with the desk scanner…';
+        renderCapture();
+        if (phase === 'assign') renderAssignTags();
+      } catch (e) {
+        $('captureHint').textContent = 'Refresh failed: ' + e;
+      }
+    }
+
+    function renderCapture() {
+      const body = $('captureBody');
+      if (!items.length) {
+        body.innerHTML = '<tr><td colspan="6" class="empty">Waiting for scans…</td></tr>';
+        return;
+      }
+      body.innerHTML = items.map((it, i) => {
+        const st = (it.status || 'pending').toLowerCase();
+        return `<tr data-epc="${esc(it.epc)}">
+          <td>${i + 1}</td>
+          <td><strong>${esc(it.tag_label || '—')}</strong></td>
+          <td><span class="status ${esc(st)}">${esc(st.toUpperCase())}</span></td>
+          <td class="mono" title="${esc(it.epc)}">${esc(shortEpc(it.epc))}</td>
+          <td>${esc(it.created_at || it.last_scanned_at || '')}</td>
+          <td><button type="button" class="danger btn-rm" data-epc="${esc(it.epc)}">Remove</button></td>
+        </tr>`;
+      }).join('');
+      body.querySelectorAll('.btn-rm').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          if (!confirm('Remove this tag from the queue?')) return;
+          await fetch('/api/pending_cards/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ epc: btn.dataset.epc }),
+          });
+          if (selectedEpc === btn.dataset.epc) {
+            selectedEpc = null;
+            $('selTag').textContent = '—';
+          }
+          refreshSession();
+        });
+      });
+    }
+
+    function renderAssignTags() {
+      const body = $('assignTagBody');
+      const pending = items.filter((x) => (x.status || '').toLowerCase() === 'pending');
+      if (!pending.length) {
+        body.innerHTML = '<tr><td colspan="2" class="empty">No pending tags</td></tr>';
+        return;
+      }
+      if (!selectedEpc || !pending.some((x) => x.epc === selectedEpc)) {
+        selectedEpc = pending[0].epc;
+      }
+      body.innerHTML = pending.map((it) => {
+        const sel = it.epc === selectedEpc ? ' selected' : '';
+        return `<tr class="${sel}" data-epc="${esc(it.epc)}" style="cursor:pointer">
+          <td><strong>${esc(it.tag_label || '—')}</strong></td>
+          <td class="mono" title="${esc(it.epc)}">${esc(shortEpc(it.epc))}</td>
+        </tr>`;
+      }).join('');
+      body.querySelectorAll('tr[data-epc]').forEach((tr) => {
+        tr.addEventListener('click', () => {
+          selectedEpc = tr.dataset.epc;
+          updateSelectionUI();
+          renderAssignTags();
+        });
+      });
+      updateSelectionUI();
+    }
+
+    function updateSelectionUI() {
+      const tag = items.find((x) => x.epc === selectedEpc);
+      $('selTag').textContent = tag
+        ? ((tag.tag_label || '') + ' — ' + tag.epc)
+        : (selectedEpc || '—');
+      if (selectedPerson) {
+        const p = selectedPerson;
+        const photoNote = p.has_photo ? ' · portal photo ready' : ' · no portal photo';
+        $('selStudent').innerHTML = `<strong>${esc(p.name)}</strong><br><span class="muted">${esc(p.id)} · ${esc(p.grade || '')} · ${esc(p.contact || '')}${esc(photoNote)}</span>`;
+        if (p.has_rfid) {
+          $('rfidWarn').style.display = 'block';
+          $('rfidWarn').textContent = 'This person already has RFID on the portal: ' + (p.rfid_tag || '(set)');
+        } else {
+          $('rfidWarn').style.display = 'none';
+        }
+        if (!p.has_photo && currentRole() === 'student') {
+          $('photoWarn').style.display = 'block';
+          $('photoWarn').textContent = 'No photo in BCS Admin for this student. Attach a file below, or upload photo in Admin → Students then re-assign.';
+        } else {
+          $('photoWarn').style.display = 'none';
+        }
+      } else {
+        $('selStudent').textContent = '—';
+        $('rfidWarn').style.display = 'none';
+        $('photoWarn').style.display = 'none';
+      }
+      $('btnSaveAssign').disabled = !(selectedEpc && selectedPerson && selectedPerson.id);
+    }
+
+    async function loadClasses() {
+      if (!portalEnabled) return;
+      const sel = $('classSelect');
+      try {
+        const r = await fetch('/api/portal_people_search?list_classes=1&role=student', {
+          credentials: 'same-origin',
+        });
+        const data = await r.json();
+        const cur = sel.value;
+        sel.innerHTML = '<option value="">Select class section…</option>';
+        const year = data.academic_year || '';
+        $('yearHint').textContent = year
+          ? ('Academic year: ' + year + ' (same as Admin → Classes)')
+          : '';
+        const classes = data.classes || [];
+        classes.forEach((c) => {
+          const opt = document.createElement('option');
+          opt.value = String(c.id);
+          opt.textContent = c.label || (c.name + ' — ' + (c.student_count || 0) + ' students');
+          sel.appendChild(opt);
+        });
+        if (cur) sel.value = cur;
+        if (!data.ok) {
+          showMsg($('rosterMsg'), data.message || 'Could not load classes', 'err');
+        } else if (!classes.length) {
+          showMsg($('rosterMsg'), 'No active classes for ' + (year || 'current year') + '. Re-upload rfid_people_search.php to Hostinger.', 'err');
+        } else {
+          showMsg($('rosterMsg'), 'Loaded ' + classes.length + ' class section(s). Pick one to load students.', 'ok');
+        }
+      } catch (e) {
+        sel.innerHTML = '<option value="">Failed to load classes</option>';
+        showMsg($('rosterMsg'), String(e), 'err');
+      }
+    }
+
+    function currentRole() {
+      const el = $('roleSelect');
+      const v = (el && el.value ? el.value : 'student').toLowerCase();
+      return (v === 'teacher' || v === 'staff') ? v : 'student';
+    }
+
+    function syncRoleUI() {
+      const role = currentRole();
+      const wrap = $('classSelectWrap');
+      if (wrap) wrap.style.display = role === 'student' ? '' : 'none';
+      const heading = $('rosterHeading');
+      if (heading) {
+        heading.textContent = role === 'student'
+          ? 'Students from portal'
+          : (role === 'teacher' ? 'Teachers from portal' : 'Staff from portal');
+      }
+      $('rosterList').innerHTML = role === 'student'
+        ? '<div class="empty" style="padding:0.75rem;">Select a class section, then Load roster.</div>'
+        : '<div class="empty" style="padding:0.75rem;">Click Load roster to search teachers/staff.</div>';
+      roster = [];
+      selectedPerson = null;
+      updateSelectionUI();
+    }
+
+    async function loadRoster() {
+      if (!portalEnabled) {
+        showMsg($('rosterMsg'), 'Portal people search not configured. Upload rfid_people_search.php to Hostinger and set portal_sync in config.', 'err');
+        return;
+      }
+      const role = currentRole();
+      const classId = ($('classSelect').value || '').trim();
+      if (role === 'student' && !classId) {
+        showMsg($('rosterMsg'), 'Select a class section first (from Admin → Classes).', 'err');
+        return;
+      }
+      showMsg($('rosterMsg'), 'Loading roster from bcs-edu.com…', 'info');
+      const params = new URLSearchParams({
+        role: role,
+        q: $('rosterSearch').value.trim(),
+        limit: '2000',
+      });
+      if (role === 'student') params.set('class_id', classId);
+      if ($('unassignedOnly').checked) params.set('unassigned_only', '1');
+      try {
+        const r = await fetch('/api/portal_people_search?' + params.toString(), { credentials: 'same-origin' });
+        const data = await r.json();
+        if (!data.ok) {
+          showMsg($('rosterMsg'), data.message || 'Portal search failed', 'err');
+          roster = [];
+          renderRoster();
+          return;
+        }
+        roster = (data.results || []).map((x) => x.person).filter(Boolean).map((p) => ({
+          ...p,
+          role: p.role || role,
+          class_id: p.class_id || classId || '',
+        }));
+        const withPhoto = roster.filter((p) => p.has_photo).length;
+        const label = role === 'student'
+          ? (($('classSelect').selectedOptions[0] || {}).textContent || 'class')
+          : role;
+        showMsg(
+          $('rosterMsg'),
+          'Loaded ' + roster.length + ' ' + role + '(s)' +
+            (role === 'student' ? (' — ' + withPhoto + ' with portal photo — ' + label) : ''),
+          withPhoto || role !== 'student' ? 'ok' : 'info'
+        );
+        selectedPerson = null;
+        renderRoster();
+        updateSelectionUI();
+      } catch (e) {
+        showMsg($('rosterMsg'), String(e), 'err');
+      }
+    }
+
+    function renderRoster() {
+      const box = $('rosterList');
+      if (!roster.length) {
+        box.innerHTML = '<div class="empty" style="padding:0.75rem;">No students in this class (or all hidden by RFID filter).</div>';
+        return;
+      }
+      box.innerHTML = roster.map((p) => {
+        const active = selectedPerson && selectedPerson.key === p.key ? ' active' : '';
+        const flag = p.has_rfid ? ' · has RFID' : '';
+        const photo = p.has_photo ? ' · portal photo' : ' · no portal photo';
+        const cls = p.class_name ? ' · ' + p.class_name : '';
+        return `<button type="button" class="roster-item${active}" data-key="${esc(p.key)}">
+          <div class="name">${esc(p.name)}</div>
+          <div class="meta">${esc(p.id)} · ${esc(p.grade || '')}${esc(cls)}${esc(flag)}${esc(photo)}</div>
+        </button>`;
+      }).join('');
+      box.querySelectorAll('.roster-item').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedPerson = roster.find((p) => p.key === btn.dataset.key) || null;
+          renderRoster();
+          updateSelectionUI();
+        });
+      });
+    }
+
+    async function saveAssign() {
+      if (!selectedEpc || !selectedPerson) return;
+      $('btnSaveAssign').disabled = true;
+      showMsg($('assignMsg'), 'Saving…', 'info');
+      try {
+        const fileInput = $('assignPhoto');
+        const file = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+        let r;
+        const role = currentRole();
+        if (file) {
+          const fd = new FormData();
+          fd.append('epc', selectedEpc);
+          fd.append('student_id', selectedPerson.id);
+          fd.append('student_name', selectedPerson.name || '');
+          fd.append('contact', selectedPerson.contact || '');
+          fd.append('grade', selectedPerson.grade || '');
+          fd.append('person_role', role);
+          fd.append('photo_url', selectedPerson.photo_url || '');
+          fd.append('class_id', role === 'student' ? (($('classSelect').value || '').trim()) : '');
+          fd.append('class_code', selectedPerson.class_code || '');
+          fd.append('class_name', selectedPerson.class_name || '');
+          fd.append('photo', file);
+          r = await fetch('/api/bulk/enroll', { method: 'POST', credentials: 'same-origin', body: fd });
+        } else {
+          r = await fetch('/api/bulk/enroll', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({
+              epc: selectedEpc,
+              student_id: selectedPerson.id,
+              student_name: selectedPerson.name || '',
+              contact: selectedPerson.contact || '',
+              grade: selectedPerson.grade || '',
+              person_role: role,
+              photo_url: selectedPerson.photo_url || '',
+              class_id: role === 'student' ? (($('classSelect').value || '').trim()) : '',
+              class_code: selectedPerson.class_code || '',
+              class_name: selectedPerson.class_name || '',
+            }),
+          });
+        }
+        const data = await r.json();
+        if (!data.ok) {
+          showMsg($('assignMsg'), data.error || 'Save failed', 'err');
+          $('btnSaveAssign').disabled = false;
+          return;
+        }
+        let note = 'Enrolled ' + selectedPerson.name + ' → ' + selectedEpc;
+        if (data.photo_uploaded) note += ' (photo uploaded)';
+        else if (data.photo_fetched) note += ' (photo from portal)';
+        else if (data.has_photo) note += ' (photo kept)';
+        else note += ' (no photo — upload in BCS Admin or attach file next time)';
+        if (data.portal_push_ok) note += ' · pushed to RFID Enroll';
+        else if (data.portal_push_skipped) note += ' · portal push not configured';
+        else if (data.portal_push_message) note += ' · portal: ' + data.portal_push_message;
+        showMsg(
+          $('assignMsg'),
+          note,
+          data.portal_push_ok || data.portal_push_skipped ? (data.has_photo ? 'ok' : 'info') : 'err'
+        );
+        if (fileInput) fileInput.value = '';
+        // Remove that student from roster list to avoid double-assign in session
+        roster = roster.filter((p) => p.key !== selectedPerson.key);
+        selectedPerson = null;
+        await refreshSession();
+        const pending = items.filter((x) => (x.status || '').toLowerCase() === 'pending');
+        selectedEpc = pending.length ? pending[0].epc : null;
+        renderRoster();
+        renderAssignTags();
+        updateSelectionUI();
+      } catch (e) {
+        showMsg($('assignMsg'), String(e), 'err');
+        updateSelectionUI();
+      }
+    }
+
+    $('btnRefresh').addEventListener('click', refreshSession);
+    $('btnLoadRoster').addEventListener('click', loadRoster);
+    if ($('roleSelect')) {
+      $('roleSelect').addEventListener('change', () => {
+        syncRoleUI();
+      });
+      syncRoleUI();
+    }
+    $('classSelect').addEventListener('change', () => {
+      if ($('classSelect').value && currentRole() === 'student') loadRoster();
+    });
+    $('rosterSearch').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); loadRoster(); }
+    });
+    $('btnSaveAssign').addEventListener('click', saveAssign);
+    $('btnSkipNext').addEventListener('click', () => {
+      const pending = items.filter((x) => (x.status || '').toLowerCase() === 'pending');
+      if (!pending.length) return;
+      const idx = pending.findIndex((x) => x.epc === selectedEpc);
+      const next = pending[(idx + 1) % pending.length];
+      selectedEpc = next.epc;
+      renderAssignTags();
+      updateSelectionUI();
+    });
+    $('btnClearPending').addEventListener('click', async () => {
+      if (!confirm('Clear ALL pending tags from the queue? Assigned enrollments are kept.')) return;
+      await fetch('/api/pending_cards/clear', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ include_assigned: false }),
+      });
+      selectedEpc = null;
+      refreshSession();
+    });
+
+    refreshSession();
+    setInterval(refreshSession, 1500);
+    if (portalEnabled) loadClasses();
+  })();
+  </script>
+</body>
+</html>

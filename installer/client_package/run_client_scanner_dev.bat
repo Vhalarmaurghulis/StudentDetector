@@ -5,6 +5,7 @@ title StudentDetector Client Scanner (DEV)
 echo.
 echo Starting StudentDetector Client Scanner [DEV]...
 echo Config: config.client.development.yaml
+echo Tip: serial_port AUTO picks a COM port; wrong one? Set env STUDENTDETECTOR_SERIAL_PORT=COMx
 echo.
 if exist "%~dp0student_client_scanner.exe" (
   "%~dp0student_client_scanner.exe" --config "%~dp0config.client.development.yaml"

@@ -2,68 +2,100 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>StudentDetector — Enroll students</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+  <title>Enroll — Batangas Christian School</title>
+  <meta name="theme-color" content="#14253d">
+  <link rel="stylesheet" href="{{ url_for('static', filename='bcs_theme.css') }}">
   <style>
     :root {
-      --bg: #0d1117;
-      --panel: #161b22;
-      --border: #30363d;
-      --text: #e6edf3;
-      --muted: #8b949e;
-      --accent: #58a6ff;
-      --ok: #238636;
-      --danger: #da3633;
-      --radius: 8px;
+      --bg: var(--surface);
+      --panel: var(--white);
+      --border: var(--line);
+      --text: var(--ink);
+      --muted: #667085;
+      --accent: #14253d;
+      --ok: #0f7a5a;
+      --danger: #b42318;
+      --radius: 14px;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-      background: var(--bg);
-      color: var(--text);
+      font-family: var(--font-body);
+      background:
+        radial-gradient(1200px 500px at 10% -10%, rgba(184, 146, 42, 0.10), transparent 55%),
+        radial-gradient(900px 420px at 100% 0%, rgba(20, 37, 61, 0.06), transparent 50%),
+        var(--surface);
+      color: var(--ink);
       line-height: 1.45;
+      letter-spacing: -0.015em;
     }
-    .top-nav {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: rgba(13,17,23,0.92);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid var(--border);
-      padding: 0.5rem 1rem;
+    .page-top {
+      padding: 0.35rem 1rem;
+      padding-top: max(0.35rem, env(safe-area-inset-top));
+      background: rgba(255,255,255,0.92);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(7,24,46,0.08);
     }
-    .top-nav-inner {
-      max-width: none;
-      margin: 0 auto;
+    .top-bar {
       display: flex;
-      flex-wrap: wrap;
-      gap: 0.35rem 1rem;
       align-items: center;
       justify-content: space-between;
+      gap: 0.75rem;
+      max-width: 1200px;
+      margin: 0 auto;
     }
-    .nav-links { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-    .nav-links a {
-      color: var(--accent);
+    .page-title {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--navy);
+    }
+    .nav-menu { position: relative; border: 0; overflow: visible; }
+    .nav-menu > summary {
+      list-style: none;
+      min-height: 40px;
+      padding: 0.45rem 0.85rem;
+      border-radius: 10px;
+      background: var(--soft);
+      border: 1px solid var(--border);
+      color: var(--navy);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .nav-menu > summary::-webkit-details-marker { display: none; }
+    .nav-panel {
+      position: absolute;
+      top: 100%;
+      right: 0;
+      min-width: 220px;
+      margin-top: 4px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 0 0 12px 12px;
+      padding: 6px;
+      z-index: 40;
+      box-shadow: var(--shadow);
+    }
+    .nav-panel a {
+      display: block;
+      padding: 0.7rem 0.85rem;
+      border-radius: 8px;
+      color: var(--text);
       text-decoration: none;
-      font-size: 0.875rem;
-      padding: 0.35rem 0.6rem;
-      border-radius: 6px;
-    }
-    .nav-links a.active {
-      background: #21262d;
-      color: #79c0ff;
+      font-size: 0.9rem;
       font-weight: 600;
     }
-    .nav-links a:hover { background: #21262d; color: #79c0ff; }
-    .nav-meta { font-size: 0.8rem; color: var(--muted); }
-    .wrap { max-width: none; margin: 0 auto; padding: 0.85rem 1rem 1.25rem; }
+    .nav-panel a:hover, .nav-panel a.active { background: var(--soft); color: var(--navy); }
+    .nav-panel .signout { color: var(--accent); font-weight: 500; font-size: 0.82rem; }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 0.65rem 1rem 1.5rem; }
     h1 { font-size: 1.45rem; color: var(--accent); margin: 0 0 0.35rem; letter-spacing: 0.01em; }
     .hint { font-size: 0.875rem; color: var(--muted); margin: 0 0 1rem; max-width: 72ch; line-height: 1.55; }
     section { margin-bottom: 0.8rem; }
     section h2 {
       font-size: 1rem;
-      color: #c9d1d9;
+      color: var(--navy-mid);
       margin: 0 0 0.5rem;
       display: flex;
       align-items: center;
@@ -75,7 +107,7 @@
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.04em;
-      background: #21262d;
+      background: var(--soft);
       color: var(--muted);
       padding: 0.15rem 0.45rem;
       border-radius: 4px;
@@ -85,7 +117,7 @@
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 0.7rem 0.75rem;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+      box-shadow: var(--shadow);
     }
     .layout {
       display: grid;
@@ -146,18 +178,18 @@
       font-size: 0.875rem;
     }
     form { display: grid; gap: 0.65rem; }
-    label { display: block; font-size: 0.8rem; font-weight: 500; color: #c9d1d9; }
+    label { display: block; font-size: 0.8rem; font-weight: 500; color: var(--navy-mid); }
     input[type="text"], input[type="search"], input[type="file"], select {
       width: 100%;
       padding: 0.5rem 0.65rem;
       font-size: 0.95rem;
-      background: #0d1117;
+      background: var(--white);
       border: 1px solid var(--border);
       border-radius: 6px;
       color: var(--text);
     }
     input:focus, select:focus { outline: none; border-color: var(--accent); }
-    input::placeholder { color: #6e7681; }
+    input::placeholder { color: var(--muted); }
     input[readonly] { opacity: 0.85; cursor: not-allowed; }
     button, .btn {
       padding: 0.5rem 0.85rem;
@@ -170,28 +202,28 @@
       display: inline-block;
     }
     button[type="submit"] { background: var(--ok); color: #fff; width: 100%; padding: 0.65rem; }
-    button[type="submit"]:hover { background: #2ea043; }
+    button[type="submit"]:hover { background: #0c6a4e; }
     button.danger, button.danger { background: var(--danger); color: #fff; }
-    button.danger:hover { background: #f85149; }
-    button.secondary { background: #21262d; color: var(--accent); border: 1px solid var(--border); }
-    button.secondary:hover { background: #30363d; }
+    button.danger:hover { background: #9f1f1a; }
+    button.secondary { background: var(--soft); color: var(--accent); border: 1px solid var(--border); }
+    button.secondary:hover { background: #e4ebf4; }
     button.tiny { padding: 0.2rem 0.45rem; font-size: 0.72rem; font-weight: 500; }
     .toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-end; margin-bottom: 0.55rem; }
     .toolbar .grow { flex: 1; min-width: 160px; }
     .msg { padding: 0.65rem 0.85rem; border-radius: var(--radius); margin-bottom: 1rem; }
-    .msg.success { background: #23863633; border: 1px solid var(--ok); color: #3fb950; }
-    .msg.error { background: #da363333; border: 1px solid var(--danger); color: #f85149; }
-    .table-scroll { overflow: auto; max-height: min(60vh, 520px); border: 1px solid #21262d; border-radius: 6px; }
+    .msg.success { background: var(--ok-soft); border: 1px solid #86efac; color: var(--ok); }
+    .msg.error { background: var(--err-soft); border: 1px solid #fecaca; color: var(--err); }
+    .table-scroll { overflow: auto; max-height: min(60vh, 520px); border: 1px solid var(--line); border-radius: 6px; }
     table.data { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-    table.data th, table.data td { padding: 0.4rem 0.5rem; text-align: left; border-bottom: 1px solid #21262d; vertical-align: middle; }
-    table.data th { color: var(--muted); font-weight: 500; position: sticky; top: 0; background: #161b22; z-index: 1; }
-    table.data tr:hover td { background: #1c2128; }
-    .epc { font-family: ui-monospace, monospace; font-size: 0.72rem; color: #79c0ff; }
+    table.data th, table.data td { padding: 0.4rem 0.5rem; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    table.data th { color: var(--muted); font-weight: 500; position: sticky; top: 0; background: var(--white); z-index: 1; }
+    table.data tr:hover td { background: var(--soft); }
+    .epc { font-family: ui-monospace, monospace; font-size: 0.72rem; color: var(--navy-mid); }
     .epc-short { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .actions { white-space: nowrap; }
     .actions form { display: inline; margin: 0; padding: 0; }
     .actions button { margin-left: 0.2rem; }
-    .thumb { width: 40px; height: 40px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); background: #21262d; vertical-align: middle; }
+    .thumb { width: 40px; height: 40px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); background: var(--soft); vertical-align: middle; }
     .pagination {
       display: flex;
       flex-wrap: wrap;
@@ -202,26 +234,119 @@
       color: var(--muted);
     }
     .pagination a.btn-page {
-      background: #21262d;
+      background: var(--soft);
       color: var(--accent);
       border: 1px solid var(--border);
       padding: 0.35rem 0.65rem;
     }
-    .pagination a.btn-page:hover { background: #30363d; }
+    .pagination a.btn-page:hover { background: #e4ebf4; }
     .pagination .disabled { opacity: 0.4; pointer-events: none; }
     .inline-check { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8125rem; color: var(--muted); }
     .inline-check input { width: auto; }
+    .person-picker-wrap { position: relative; margin: 0.35rem 0 0.5rem; }
+    .person-search-results {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 100%;
+      z-index: 30;
+      margin-top: 2px;
+      max-height: 240px;
+      overflow-y: auto;
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+    .person-search-item {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 0.55rem 0.7rem;
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+      font: inherit;
+    }
+    .person-search-item:last-child { border-bottom: 0; }
+    .person-search-item:hover, .person-search-item:focus { background: var(--soft); outline: none; }
+    .person-search-item .sub { display: block; font-size: 0.72rem; color: var(--muted); margin-top: 0.1rem; }
+    .person-preview {
+      min-height: 2.5rem;
+      padding: 0.55rem 0.65rem;
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .person-preview:empty::before {
+      content: 'Search to pull name, grade, and contact from bcs-edu.com.';
+      color: var(--muted);
+    }
     .pending-filters { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0; align-items: center; }
     .pending-filters input[type="search"] {
       flex: 1;
       min-width: 12rem;
       max-width: 28rem;
     }
+    .status-pill {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      border-radius: 999px;
+      padding: 0.12rem 0.42rem;
+      border: 1px solid transparent;
+    }
+    .status-pill.pending {
+      color: #92400e;
+      background: #fef3c7;
+      border-color: #f0e2b8;
+    }
+    .status-pill.assigned {
+      color: var(--ok);
+      background: var(--ok-soft);
+      border-color: #86efac;
+    }
+    .status-pill.used-before {
+      color: #92400e;
+      background: #fffbeb;
+      border-color: #f0e2b8;
+      margin-left: 0.25rem;
+    }
+    .queue-prev-use {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--gold);
+      margin-top: 0.15rem;
+      line-height: 1.25;
+    }
+    #queue .queue-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.22rem;
+      justify-content: flex-end;
+    }
+    #queue .queue-actions .btn,
+    #queue .queue-actions .danger.tiny {
+      padding: 0.2rem 0.38rem;
+      font-size: 0.7rem;
+      min-width: 52px;
+    }
+    #queue table.data th:last-child { min-width: 8.5rem; text-align: right; }
+    #queue table.data td:last-child { text-align: right; }
+    #queue .person-cell { min-width: 7rem; }
+    #queue .person-cell .sub { display: block; font-size: 0.72rem; color: var(--muted); margin-top: 0.1rem; }
     /* Queue table: show full EPC with wrapping (main pain point was narrow column). */
     #queue .queue-table-wrap {
       max-height: min(58vh, 620px);
       overflow: auto;
-      border: 1px solid #21262d;
+      border: 1px solid var(--line);
       border-radius: 6px;
     }
     #queue table.data td.epc {
@@ -238,7 +363,7 @@
       font-size: 0.76rem;
     }
     .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
-    code { font-size: 0.85em; background: #21262d; padding: 0.1rem 0.35rem; border-radius: 4px; }
+    code { font-size: 0.85em; background: var(--soft); padding: 0.1rem 0.35rem; border-radius: 4px; }
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
     /* Directory tab: fit full width and avoid horizontal scrollbar. */
@@ -257,9 +382,9 @@
     #directory .table-scroll {
       overflow: hidden;
       max-height: none;
-      border: 1px solid #21262d;
+      border: 1px solid var(--line);
       border-radius: 8px;
-      background: #0f151d;
+      background: var(--white);
     }
     .dir-grid-head,
     .dir-grid-row {
@@ -273,15 +398,15 @@
       position: sticky;
       top: 0;
       z-index: 1;
-      background: #161b22;
-      border-bottom: 1px solid #21262d;
+      background: var(--white);
+      border-bottom: 1px solid var(--line);
       color: var(--muted);
       font-size: 0.76rem;
       font-weight: 600;
       letter-spacing: 0.02em;
     }
     .dir-grid-body .dir-grid-row {
-      border-bottom: 1px solid #1d232c;
+      border-bottom: 1px solid var(--line);
       font-size: 0.82rem;
     }
     .dir-grid-body .dir-grid-row:last-child { border-bottom: none; }
@@ -291,7 +416,7 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .dir-grid-row .name-cell { font-weight: 600; color: #dce5ee; }
+    .dir-grid-row .name-cell { font-weight: 600; color: var(--navy); }
     .dir-grid-row .id-cell { font-weight: 700; }
     #directory .epc {
       display: flex;
@@ -336,9 +461,9 @@
     #directory .role-pill {
       display: inline-block;
       font-size: 0.68rem;
-      color: #8b949e;
-      background: #21262d;
-      border: 1px solid #30363d;
+      color: var(--muted);
+      background: var(--soft);
+      border: 1px solid var(--line);
       border-radius: 999px;
       padding: 0.08rem 0.36rem;
       text-transform: capitalize;
@@ -367,10 +492,10 @@
       width: min(640px, 96vw);
       max-height: 92vh;
       overflow: auto;
-      background: #111923;
+      background: var(--white);
       border: 1px solid var(--border);
       border-radius: 10px;
-      box-shadow: 0 24px 48px rgba(0,0,0,0.45);
+      box-shadow: var(--shadow);
       padding: 1rem;
     }
     .modal-head {
@@ -380,10 +505,10 @@
       gap: 0.8rem;
       margin-bottom: 0.8rem;
     }
-    .modal-head h3 { margin: 0; font-size: 1rem; color: #c9d1d9; }
+    .modal-head h3 { margin: 0; font-size: 1rem; color: var(--navy-mid); }
     .modal-close {
-      background: #21262d;
-      color: #c9d1d9;
+      background: var(--soft);
+      color: var(--navy-mid);
       border: 1px solid var(--border);
       border-radius: 6px;
       cursor: pointer;
@@ -396,25 +521,188 @@
       gap: 0.65rem;
     }
     .modal-grid .full { grid-column: 1 / -1; }
+    .modal-photo-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .modal-photo-row img {
+      width: 56px;
+      height: 56px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--soft);
+    }
     @media (max-width: 760px) {
       .modal-grid { grid-template-columns: 1fr; }
     }
+
+    /* Phone layout */
+    .queue-mobile, .dir-mobile { display: none; }
+    .queue-card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 8px;
+    }
+    .queue-card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .queue-card-tag { font-weight: 700; font-size: 0.95rem; }
+    .queue-card-person { font-size: 0.85rem; margin: 4px 0; }
+    .queue-card-epc {
+      font-family: ui-monospace, monospace;
+      font-size: 0.72rem;
+      color: var(--navy-mid);
+      word-break: break-all;
+      line-height: 1.35;
+    }
+    .queue-card-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .queue-card-actions button {
+      flex: 1;
+      min-height: 44px;
+      font-size: 0.85rem;
+      padding: 0.5rem;
+    }
+    .dir-card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 8px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .dir-card-photo {
+      width: 56px;
+      height: 56px;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      background: var(--soft);
+      flex-shrink: 0;
+    }
+    .dir-card-photo-placeholder {
+      width: 56px;
+      height: 56px;
+      border-radius: 8px;
+      background: var(--soft);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 0.75rem;
+      flex-shrink: 0;
+    }
+    .dir-card-body { flex: 1; min-width: 0; }
+    .dir-card-name { font-weight: 700; font-size: 0.95rem; }
+    .dir-card-meta { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+    .dir-card-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .dir-card-actions button, .dir-card-actions .btn {
+      flex: 1;
+      min-height: 44px;
+      text-align: center;
+    }
+    .dir-card-actions form {
+      flex: 1;
+      display: flex;
+      margin: 0;
+    }
+    .dir-card-actions form button { width: 100%; }
+    @media (max-width: 768px) {
+      .hint-long { display: none; }
+      .layout {
+        grid-template-columns: 1fr !important;
+        gap: 0.85rem;
+      }
+      .col-form { order: -1; }
+      .col-form .card { position: static; max-width: none; }
+      input[type="text"], input[type="search"], input[type="file"], select {
+        min-height: 48px;
+        font-size: 1rem;
+        padding: 0.65rem 0.75rem;
+      }
+      button[type="submit"], .btn.secondary[style*="width:100%"] {
+        min-height: 48px;
+        font-size: 1rem;
+      }
+      #usePendingBtn, #useEpcBtn {
+        width: 100%;
+        min-height: 44px;
+        margin-top: 6px;
+      }
+      .pending-filters {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .pending-filters input[type="search"],
+      .pending-filters select,
+      .pending-filters button {
+        width: 100%;
+        max-width: none;
+        min-height: 44px;
+      }
+      .queue-desktop { display: none !important; }
+      .queue-mobile { display: block; }
+      .dir-desktop { display: none !important; }
+      .dir-mobile { display: block; }
+      #last-scan { display: none; }
+      .toolbar { flex-direction: column; align-items: stretch; }
+      .toolbar .grow, .toolbar > div { width: 100%; }
+      .toolbar button { width: 100%; min-height: 44px; }
+    }
   </style>
 </head>
-<body>
-  <header class="top-nav">
-    <div class="top-nav-inner">
-      <nav class="nav-links" aria-label="Section skip links">
-        <a href="{{ enroll_tab_url }}" class="{% if active_tab == 'enroll' %}active{% endif %}">Enroll & queue</a>
-        <a href="{{ directory_tab_url }}" class="{% if active_tab == 'directory' %}active{% endif %}">Student & teacher directory</a>
-      </nav>
-      <span class="nav-meta">StudentDetector · scale-friendly enroll UI</span>
+<body class="bcs-app">
+  <div class="page-top bcs-top" style="position:sticky; top:0; z-index:40;">
+    <div class="top-bar" style="max-width:1200px;">
+      <a class="bcs-brand" href="https://bcs-edu.com/" target="_blank" rel="noopener" style="text-decoration:none;color:inherit;">
+        <img class="bcs-brand-logo" src="{{ url_for('static', filename='bcs-logo.png') }}" alt="BCS">
+        <div class="bcs-brand-text">
+          <div class="bcs-brand-name">Batangas Christian School</div>
+          <div class="bcs-brand-tag">{% if active_tab == 'directory' %}Directory{% elif editing %}Edit enrollment{% else %}Enroll &amp; queue{% endif %}</div>
+        </div>
+      </a>
+      <details class="nav-menu">
+        <summary aria-label="Open menu">Menu</summary>
+        <nav class="nav-panel" aria-label="Main navigation">
+          <a href="{{ enroll_tab_url }}" class="{% if active_tab == 'enroll' %}active{% endif %}">Enroll &amp; queue</a>
+          <a href="{{ directory_tab_url }}" class="{% if active_tab == 'directory' %}active{% endif %}">Directory</a>
+          <a href="{{ url_for('attendance_monitor_page') }}">Attendance log</a>
+          <a href="{{ url_for('dev_monitor_page') }}">Gate monitor</a>
+          <a href="{{ url_for('day_control_page') }}">Day control</a>
+          <a href="{{ url_for('sms_test_page') }}">SMS test</a>
+          {% if auth_enabled and auth_user %}
+          <a href="{{ url_for('logout') }}" class="signout">Sign out ({{ auth_user }})</a>
+          {% endif %}
+        </nav>
+      </details>
     </div>
-  </header>
+  </div>
 
   <div class="wrap">
-    <h1>{% if editing %}Edit enrollment{% else %}Enroll students{% endif %}</h1>
-    <p class="hint">Scan tags on the left, then save details on the right. Open the <strong>Student &amp; teacher directory</strong> tab for full search and bulk management.</p>
+    {% if active_tab == 'enroll' %}
+    <p class="hint" style="margin-bottom:0.75rem;">Scan a tag, fill the form, save. Use <strong>Directory</strong> to search everyone.</p>
+    <p class="hint hint-long">Assigned rows support <strong>Edit</strong> and <strong>Delete</strong>; pending rows use <strong>Enroll</strong>.</p>
+    {% endif %}
 
     {% if message %}
     <div class="msg {{ message.type }}" role="alert">{{ message.text }}</div>
@@ -423,8 +711,8 @@
     <div class="layout" {% if active_tab != 'enroll' %}style="display:none;"{% endif %}>
       <div class="col-side">
         <section id="queue" class="card" aria-labelledby="queue-heading">
-          <h2 id="queue-heading">Tag queue <span class="badge">client scanner</span></h2>
-          <p class="hint" style="margin-top:0">Each new tag gets a stable auto-name like <strong>NEW-…</strong> (from its EPC). Wave the same card again and you will see the <em>same</em> name—pick it, then <strong>Use in form</strong> to enroll. Older rows may still show <strong>tag1</strong>, <strong>tag2</strong>, …</p>
+          <h2 id="queue-heading">Tag queue <span class="badge">scanner</span></h2>
+          <p class="hint hint-long" style="margin-top:0">Each new tag gets a name like <strong>NEW-…</strong>. Pick it, tap <strong>Use in form</strong>, then save below.</p>
           <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap; margin-bottom:0.5rem;">
             <select id="pendingSelect" aria-label="Select pending tag" style="padding:0.45rem 0.6rem; flex:1; min-width:min(100%, 280px); max-width:100%;">
               <option value="">No pending tags yet</option>
@@ -435,19 +723,61 @@
           <div class="pending-filters">
             <label class="sr-only" for="pendingFilterInput">Filter queue table</label>
             <input type="search" id="pendingFilterInput" placeholder="Filter table (tag, EPC, student…)" autocomplete="off">
-            <label class="inline-check"><input type="checkbox" id="pendingHideAssigned"> Hide assigned</label>
+            <label class="sr-only" for="pendingStatusFilter">Show</label>
+            <select id="pendingStatusFilter" aria-label="Filter by status" style="width:auto; min-width:8.5rem;">
+              <option value="all">All tags</option>
+              <option value="pending">Pending only</option>
+              <option value="assigned">Assigned only</option>
+            </select>
+            <button type="button" class="secondary tiny" id="clearPendingBtn" title="Remove pending-only rows">Clear pending</button>
+            <button type="button" class="secondary tiny" id="clearAllQueueBtn" title="Remove pending + assigned rows">Clear all queue</button>
+            <button type="button" class="secondary tiny" id="exportQueueBtn" title="Excel CSV: row 1 = last card queued (newest created_at); re-scans do not change order">Export Excel</button>
           </div>
-          <div class="queue-table-wrap">
+          <div id="pendingCards" class="queue-mobile"></div>
+          <div class="queue-table-wrap queue-desktop">
             <table class="data">
-              <thead><tr><th>Tag</th><th>Status</th><th>EPC (full)</th><th>Student</th><th></th></tr></thead>
+              <thead><tr><th>#</th><th>Tag</th><th>Status</th><th>EPC (full)</th><th>Person</th><th>Actions</th></tr></thead>
               <tbody id="pendingTbody">
                 {% for p in pending_cards %}
-                <tr data-status="{{ p.status }}" data-haystack="{{ (p.tag_label ~ ' ' ~ p.epc ~ ' ' ~ (p.assigned_student_id or ''))|lower|e }}">
-                  <td>{{ p.tag_label }}</td>
-                  <td>{{ p.status }}</td>
+                {% set enr = p.enrollment %}
+                {% set st = (p.status or 'pending')|lower %}
+                <tr data-status="{{ st }}" data-epc="{{ p.epc }}" data-haystack="{{ (p.tag_label ~ ' ' ~ p.epc ~ ' ' ~ (p.assigned_student_id or '') ~ ' ' ~ (enr.student_name if enr else '') ~ ' ' ~ (p.previous_use_label or ''))|lower|e }}">
+                  <td>{{ loop.index }}</td>
+                  <td>
+                    {{ p.tag_label }}
+                    {% if st == 'pending' and p.previously_used %}
+                    <span class="queue-prev-use" title="This tag was assigned before">Was: {{ p.previous_use_label }}</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <span class="status-pill {{ st }}">{{ st }}</span>
+                    {% if st == 'pending' and p.previously_used %}
+                    <span class="status-pill used-before" title="Previously assigned to {{ p.previous_use_label }}">used before</span>
+                    {% endif %}
+                  </td>
                   <td class="epc" title="{{ p.epc }}"><span class="epc-wrap">{{ p.epc }}</span></td>
-                  <td>{{ p.assigned_student_id or '—' }}</td>
-                  <td><button type="button" class="danger tiny" data-remove-epc="{{ p.epc }}">Remove</button></td>
+                  <td class="person-cell">
+                    {% if enr and enr.student_id %}
+                    <strong>{{ enr.student_id }}</strong>
+                    {% if enr.student_name %}<span class="sub">{{ enr.student_name }}</span>{% endif %}
+                    {% else %}<span class="hint">—</span>{% endif %}
+                  </td>
+                  <td class="queue-actions">
+                    {% if st == 'assigned' and enr %}
+                    <button type="button" class="secondary tiny queue-edit"
+                      data-epc="{{ p.epc }}"
+                      data-role="{{ enr.person_role or 'student' }}"
+                      data-student-id="{{ enr.student_id }}"
+                      data-student-name="{{ enr.student_name or '' }}"
+                      data-grade="{{ enr.grade or '' }}"
+                      data-contact="{{ enr.contact or '' }}"
+                      data-has-photo="{{ '1' if enr.has_photo else '0' }}">Edit</button>
+                    <button type="button" class="danger tiny queue-delete" data-epc="{{ p.epc }}" data-student-id="{{ enr.student_id }}">Delete</button>
+                    {% else %}
+                    <button type="button" class="secondary tiny queue-enroll" data-epc="{{ p.epc }}">Enroll</button>
+                    <button type="button" class="danger tiny queue-remove" data-epc="{{ p.epc }}">Remove</button>
+                    {% endif %}
+                  </td>
                 </tr>
                 {% endfor %}
               </tbody>
@@ -467,7 +797,7 @@
         <section id="form" class="card" aria-labelledby="form-heading">
           <h2 id="form-heading">{% if editing %}Save changes{% else %}New enrollment{% endif %}</h2>
           {% if editing %}
-          <p class="hint" style="margin-top:0"><strong>EPC</strong> cannot be changed on this screen. Remove and enroll again if the tag changed. Use <strong>Remove photo</strong> to clear a picture without uploading a replacement.</p>
+          <p class="hint" style="margin-top:0">To move someone to a new card, pick an unassigned tag from the queue dropdown and choose what happens to the <strong>old</strong> tag. Use <strong>Remove photo</strong> to clear a picture without uploading a replacement.</p>
           {% endif %}
           <form method="post" action="{{ url_for('enroll') }}" enctype="multipart/form-data">
             <fieldset style="border:1px solid var(--border); border-radius:6px; padding:0.5rem 0.65rem; margin:0;">
@@ -478,9 +808,42 @@
                 <label class="inline-check" style="margin:0;"><input type="radio" name="person_role" value="staff" {% if prefill and prefill.person_role == 'staff' %}checked{% endif %}> Staff</label>
               </div>
             </fieldset>
-            <p class="hint" style="margin:0; font-size:0.72rem;">Teachers &amp; staff: tap SMS goes to <strong>management</strong> numbers in <code>sms_bridge.management_phones</code> (not the contact field).</p>
+            <p class="hint" style="margin:0; font-size:0.72rem;">Teachers &amp; staff: tap SMS uses this <strong>Contact</strong> first; if empty, it falls back to <code>sms_bridge.management_phones</code>.</p>
+            {% if portal_people_enabled %}
+            <div class="person-picker-wrap" data-person-picker>
+              <label for="person_search">Find person (bcs-edu.com)</label>
+              <input id="person_search" type="search" placeholder="Search name or ID…" autocomplete="off">
+              <div id="person_search_results" class="person-search-results" hidden></div>
+              <div id="person_preview" class="person-preview" style="margin-top:0.45rem;"></div>
+            </div>
+            {% endif %}
             <label for="epc">EPC</label>
             <input id="epc" name="epc" type="text" required autocomplete="off" placeholder="Paste or use queue / last scan buttons" value="{{ prefill.epc if prefill else '' }}" {% if editing %}readonly{% endif %}>
+            {% if editing %}
+            <label for="new_epc">Replace with card from queue (optional)</label>
+            <select id="new_epc" name="new_epc" style="width:100%;">
+              <option value="">— Keep current tag —</option>
+              {% for p in pending_cards %}
+              {% if (p.status or 'pending')|lower == 'pending' and (not prefill or p.epc != prefill.epc) %}
+              <option value="{{ p.epc }}">{{ p.tag_label }} — {{ p.epc }}{% if p.previously_used %} · was: {{ p.previous_use_label }}{% endif %}</option>
+              {% endif %}
+              {% endfor %}
+            </select>
+            <p class="hint" style="margin:0.25rem 0 0; font-size:0.72rem;">Lists unassigned tags from the client scanner queue. Scan a new card first if none appear.</p>
+            <fieldset class="old-card-disposition" style="border:1px solid var(--border); border-radius:6px; padding:0.5rem 0.65rem; margin:0.5rem 0 0;">
+              <legend style="font-size:0.75rem; color:var(--muted); padding:0 0.25rem;">Old card (only when replacing)</legend>
+              <div style="display:flex; flex-direction:column; gap:0.45rem; font-size:0.8125rem;">
+                <label class="inline-check" style="margin:0;">
+                  <input type="radio" name="old_card_disposition" value="reuse" checked>
+                  <span><strong>Returned</strong> — old tag goes back to the queue; you can assign it to someone else</span>
+                </label>
+                <label class="inline-check" style="margin:0;">
+                  <input type="radio" name="old_card_disposition" value="lost">
+                  <span><strong>Lost or stolen</strong> — block the old tag (no attendance, not enrollable)</span>
+                </label>
+              </div>
+            </fieldset>
+            {% endif %}
             <label for="student_id">ID (student / employee code)</label>
             <input id="student_id" name="student_id" type="text" required placeholder="e.g. 2026-001 or EMP-1024" value="{{ prefill.student_id if prefill else '' }}">
             <label for="student_name">Name (optional)</label>
@@ -536,7 +899,40 @@
       </p>
       {% endif %}
 
-      <div class="table-scroll">
+      <div class="dir-mobile">
+        {% for e in enrollments %}
+        <div class="dir-card">
+          {% if e.photo_path %}
+          <img class="dir-card-photo" src="{{ url_for('enrollment_photo', epc_raw=e.epc) }}" alt="">
+          {% else %}
+          <div class="dir-card-photo-placeholder">No photo</div>
+          {% endif %}
+          <div class="dir-card-body">
+            <div class="dir-card-name">{{ e.student_name or '—' }}</div>
+            <div class="dir-card-meta"><strong>{{ e.student_id }}</strong> · {{ e.person_role or 'student' }}</div>
+            {% if e.grade %}<div class="dir-card-meta">{{ e.grade }}</div>{% endif %}
+            {% if e.contact %}<div class="dir-card-meta">{{ e.contact }}</div>{% endif %}
+            <div class="dir-card-actions">
+              <button type="button" class="btn secondary open-edit-modal"
+                data-epc="{{ e.epc }}"
+                data-role="{{ e.person_role or 'student' }}"
+                data-student-id="{{ e.student_id }}"
+                data-student-name="{{ e.student_name }}"
+                data-grade="{{ e.grade }}"
+                data-contact="{{ e.contact }}"
+                data-has-photo="{{ '1' if e.photo_path else '0' }}">Edit</button>
+              <form method="post" action="{{ url_for('delete', epc=e.epc) }}" onsubmit="return confirm('Remove this enrollment?');">
+                <button type="submit" class="btn secondary">Remove</button>
+              </form>
+            </div>
+          </div>
+        </div>
+        {% else %}
+        <p class="hint">{% if pagination.q %}No rows match this search.{% else %}No enrollments yet.{% endif %}</p>
+        {% endfor %}
+      </div>
+
+      <div class="table-scroll dir-desktop">
         <div class="dir-grid-head">
           <div class="dir-cell">Photo</div>
           <div class="dir-cell">Role</div>
@@ -574,6 +970,7 @@
                 data-student-name="{{ e.student_name }}"
                 data-grade="{{ e.grade }}"
                 data-contact="{{ e.contact }}"
+                data-has-photo="{{ '1' if e.photo_path else '0' }}"
               >Edit</button>
               <form method="post" action="{{ url_for('delete', epc=e.epc) }}" style="display:inline;" onsubmit="return confirm('Remove this enrollment?');">
                 <button type="submit" class="btn secondary action-btn">Remove</button>
@@ -614,16 +1011,38 @@
         <h3 id="editModalTitle">Edit enrollment</h3>
         <button type="button" class="modal-close" id="closeEditModalBtn">Close</button>
       </div>
-      <form method="post" action="{{ url_for('enroll') }}">
-        <input type="hidden" name="return_tab" value="directory">
+      <form method="post" action="{{ url_for('enroll') }}" enctype="multipart/form-data">
+        <input type="hidden" name="return_tab" id="modal_return_tab" value="directory">
         <input type="hidden" name="return_q" value="{{ list_query.get('q', '') }}">
         <input type="hidden" name="return_page" value="{{ list_query.get('page', pagination.page) }}">
         <input type="hidden" name="return_per_page" value="{{ list_query.get('per_page', pagination.per_page) }}">
 
         <div class="modal-grid">
           <div class="full">
-            <label>EPC</label>
+            <label>Current EPC</label>
             <input id="modal_epc" name="epc" type="text" readonly>
+          </div>
+          <div class="full">
+            <label for="modal_new_epc">Replace with card from queue (optional)</label>
+            <select id="modal_new_epc" name="new_epc" style="width:100%;">
+              <option value="">— Keep current tag —</option>
+            </select>
+            <p class="hint" style="margin:0.35rem 0 0; font-size:0.72rem;">Unassigned tags only. Scan a new card on the client scanner if the list is empty.</p>
+          </div>
+          <div class="full">
+            <fieldset class="old-card-disposition" style="border:1px solid var(--border); border-radius:6px; padding:0.5rem 0.65rem; margin:0;">
+              <legend style="font-size:0.75rem; color:var(--muted); padding:0 0.25rem;">Old card (only when replacing)</legend>
+              <div style="display:flex; flex-direction:column; gap:0.45rem; font-size:0.8125rem;">
+                <label class="inline-check" style="margin:0;">
+                  <input type="radio" name="old_card_disposition" value="reuse" checked>
+                  <span><strong>Returned</strong> — old tag back in queue for reuse</span>
+                </label>
+                <label class="inline-check" style="margin:0;">
+                  <input type="radio" name="old_card_disposition" value="lost">
+                  <span><strong>Lost or stolen</strong> — block old tag</span>
+                </label>
+              </div>
+            </fieldset>
           </div>
           <div class="full">
             <fieldset style="border:1px solid var(--border); border-radius:6px; padding:0.5rem 0.65rem; margin:0;">
@@ -634,6 +1053,20 @@
                 <label class="inline-check" style="margin:0;"><input id="modal_role_staff" type="radio" name="person_role" value="staff"> Staff</label>
               </div>
             </fieldset>
+          </div>
+          <div class="full">
+            <label for="modal_photo">Photo (optional, max ~6 MB)</label>
+            <div class="modal-photo-row">
+              <img id="modal_photo_preview" src="" alt="Current photo" style="display:none;">
+              <div style="flex:1; min-width:12rem;">
+                <input id="modal_photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif">
+                <p class="hint" style="margin:0.35rem 0 0; font-size:0.72rem;">Choose a file to replace the photo, or check remove below.</p>
+                <label class="inline-check" id="modal_clear_photo_wrap" style="display:none; margin-top:0.45rem;">
+                  <input type="checkbox" name="clear_photo" value="1" id="modal_clear_photo">
+                  <span>Remove current photo</span>
+                </label>
+              </div>
+            </div>
           </div>
           <div>
             <label>ID</label>
@@ -669,7 +1102,10 @@
       var pendingTbody = document.getElementById('pendingTbody');
       var pendingCountLabel = document.getElementById('pendingCountLabel');
       var pendingFilterInput = document.getElementById('pendingFilterInput');
-      var pendingHideAssigned = document.getElementById('pendingHideAssigned');
+      var pendingStatusFilter = document.getElementById('pendingStatusFilter');
+      var clearPendingBtn = document.getElementById('clearPendingBtn');
+      var clearAllQueueBtn = document.getElementById('clearAllQueueBtn');
+      var exportQueueBtn = document.getElementById('exportQueueBtn');
 
       btn.onclick = function() {
         var v = display.textContent.replace(/\s+/g, ' ').trim();
@@ -691,26 +1127,49 @@
 
       function filterPendingRows() {
         var q = (pendingFilterInput && pendingFilterInput.value || '').toLowerCase().trim();
-        var hideAsg = pendingHideAssigned && pendingHideAssigned.checked;
-        pendingTbody.querySelectorAll('tr').forEach(function(tr) {
-          if (!tr.dataset.haystack) return;
-          var st = (tr.dataset.status || '').toLowerCase();
-          if (hideAsg && st === 'assigned') { tr.style.display = 'none'; return; }
-          if (!q) { tr.style.display = ''; return; }
-          tr.style.display = tr.dataset.haystack.indexOf(q) >= 0 ? '' : 'none';
+        var statusFilter = (pendingStatusFilter && pendingStatusFilter.value) || 'all';
+        document.querySelectorAll('#pendingTbody tr, #pendingCards .queue-card').forEach(function(el) {
+          if (!el.dataset.haystack) return;
+          var st = (el.dataset.status || '').toLowerCase();
+          if (statusFilter === 'pending' && st !== 'pending') { el.style.display = 'none'; return; }
+          if (statusFilter === 'assigned' && st !== 'assigned') { el.style.display = 'none'; return; }
+          if (!q) { el.style.display = ''; return; }
+          el.style.display = el.dataset.haystack.indexOf(q) >= 0 ? '' : 'none';
         });
       }
       if (pendingFilterInput) pendingFilterInput.addEventListener('input', filterPendingRows);
-      if (pendingHideAssigned) pendingHideAssigned.addEventListener('change', filterPendingRows);
+      if (pendingStatusFilter) pendingStatusFilter.addEventListener('change', filterPendingRows);
 
-      pendingTbody.addEventListener('click', function(ev) {
+      function fillEnrollForm(epc) {
+        if (!epc || !epcInput) return;
+        epcInput.value = epc;
+        epcInput.focus();
+        document.getElementById('form').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      document.getElementById('queue').addEventListener('click', function(ev) {
         var t = ev.target;
-        if (t && t.dataset && t.dataset.removeEpc) removePending(t.dataset.removeEpc);
+        if (!t || !t.classList) return;
+        if (t.classList.contains('queue-enroll')) {
+          fillEnrollForm(t.getAttribute('data-epc') || '');
+          return;
+        }
+        if (t.classList.contains('queue-remove')) {
+          removePending(t.getAttribute('data-epc') || '');
+          return;
+        }
+        if (t.classList.contains('queue-edit')) {
+          openEditModalFromBtn(t, 'enroll');
+          return;
+        }
+        if (t.classList.contains('queue-delete')) {
+          deleteEnrollment(t.getAttribute('data-epc') || '', t.getAttribute('data-student-id') || '');
+        }
       });
 
       window.removePending = function(epc) {
         if (!epc) return;
-        if (!confirm('Remove this tag from the queue?')) return;
+        if (!confirm('Remove this tag from the queue? (Enrollment is kept if already assigned.)')) return;
         fetch('/api/pending_cards/delete', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
@@ -721,32 +1180,210 @@
         }).catch(function() { alert('Remove failed.'); });
       };
 
+      window.deleteEnrollment = function(epc, studentId) {
+        if (!epc) return;
+        var label = studentId ? (' enrollment for ' + studentId) : ' this enrollment';
+        if (!confirm('Delete' + label + '? The tag stays in the queue as pending.')) return;
+        fetch('/api/enrollment/delete', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({epc: epc})
+        }).then(function(r) { return r.json(); }).then(function(d) {
+          if (!d.ok) {
+            alert('Delete failed.');
+            return;
+          }
+          refreshPending();
+        }).catch(function() { alert('Delete failed.'); });
+      };
+
+      function clearQueue(includeAssigned) {
+        var msg = includeAssigned
+          ? 'Clear ALL queue rows (pending + assigned)?'
+          : 'Clear pending rows only?';
+        if (!confirm(msg)) return;
+        fetch('/api/pending_cards/clear', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({include_assigned: !!includeAssigned})
+        }).then(function(r) { return r.json(); }).then(function(d) {
+          if (!d.ok) {
+            alert('Queue clear failed.');
+            return;
+          }
+          refreshPending();
+        }).catch(function() { alert('Queue clear failed.'); });
+      }
+
+      if (clearPendingBtn) {
+        clearPendingBtn.addEventListener('click', function() { clearQueue(false); });
+      }
+      if (clearAllQueueBtn) {
+        clearAllQueueBtn.addEventListener('click', function() { clearQueue(true); });
+      }
+      if (exportQueueBtn) {
+        exportQueueBtn.addEventListener('click', function() {
+          var st = (pendingStatusFilter && pendingStatusFilter.value) || 'pending';
+          var q = st === 'all' ? 'all' : (st === 'assigned' ? 'assigned' : 'pending');
+          window.location.href = '/api/pending_cards/export?status=' + encodeURIComponent(q);
+        });
+      }
+
+      function queueActionCells(x) {
+        var st = (x.status || 'pending').toLowerCase();
+        var enr = x.enrollment || null;
+        if (st === 'assigned' && enr && enr.student_id) {
+          var hasPhoto = enr.has_photo ? '1' : '0';
+          return '<button type="button" class="secondary tiny queue-edit" data-epc="' + esc(x.epc) +
+            '" data-role="' + esc(enr.person_role || 'student') + '" data-student-id="' + esc(enr.student_id) +
+            '" data-student-name="' + esc(enr.student_name || '') + '" data-grade="' + esc(enr.grade || '') +
+            '" data-contact="' + esc(enr.contact || '') + '" data-has-photo="' + hasPhoto + '">Edit</button>' +
+            '<button type="button" class="danger tiny queue-delete" data-epc="' + esc(x.epc) +
+            '" data-student-id="' + esc(enr.student_id) + '">Delete</button>';
+        }
+        return '<button type="button" class="secondary tiny queue-enroll" data-epc="' + esc(x.epc) +
+          '">Enroll</button><button type="button" class="danger tiny queue-remove" data-epc="' +
+          esc(x.epc) + '">Remove</button>';
+      }
+
+      function queuePersonCell(x) {
+        var enr = x.enrollment || null;
+        if (enr && enr.student_id) {
+          var name = enr.student_name ? '<span class="sub">' + esc(enr.student_name) + '</span>' : '';
+          return '<strong>' + esc(enr.student_id) + '</strong>' + name;
+        }
+        return '<span class="hint">—</span>';
+      }
+
+      function queuePersonText(x) {
+        var enr = x.enrollment || null;
+        if (enr && enr.student_id) {
+          var line = esc(enr.student_id);
+          if (enr.student_name) line += ' · ' + esc(enr.student_name);
+          return line;
+        }
+        return '<span class="hint">Not enrolled yet</span>';
+      }
+
+      function queueMobileCard(x) {
+        var st = (x.status || 'pending').toLowerCase();
+        var prevLabel = previousUseLabel(x);
+        var prevHay = prevLabel ? ' ' + prevLabel : '';
+        var hay = (x.tag_label + ' ' + x.epc + ' ' + (x.assigned_student_id || '') + ' ' +
+          ((x.enrollment && x.enrollment.student_name) || '') + prevHay).toLowerCase();
+        var statusCell = '<span class="status-pill ' + esc(st) + '">' + esc(st) + '</span>';
+        if (st === 'pending' && prevLabel) {
+          statusCell += '<span class="status-pill used-before">used before</span>';
+        }
+        var prevHtml = (st === 'pending' && prevLabel)
+          ? '<div class="queue-prev-use">Was: ' + esc(prevLabel) + '</div>' : '';
+        return '<div class="queue-card" data-status="' + esc(st) + '" data-epc="' + esc(x.epc) +
+          '" data-haystack="' + esc(hay) + '">' +
+          '<div class="queue-card-head"><span class="queue-card-tag">' + esc(x.tag_label) + '</span>' +
+          statusCell + '</div>' + prevHtml +
+          '<div class="queue-card-person">' + queuePersonText(x) + '</div>' +
+          '<div class="queue-card-epc">' + esc(x.epc) + '</div>' +
+          '<div class="queue-card-actions">' + queueActionCells(x) + '</div></div>';
+      }
+
+      var lastPendingOnly = [];
+      var pendingCards = document.getElementById('pendingCards');
+
+      function previousUseLabel(x) {
+        var sid = (x.previous_student_id || '').trim();
+        var sname = (x.previous_student_name || '').trim();
+        if (sname && sid) return sname + ' (' + sid + ')';
+        return sname || sid || '';
+      }
+
+      function previousUseSuffix(x) {
+        var label = previousUseLabel(x);
+        return label ? ' · was: ' + label : '';
+      }
+
+      function fillReplaceEpcSelect(selectEl, pendingOnly, excludeEpc) {
+        if (!selectEl) return;
+        var keepValue = selectEl.value;
+        var available = pendingOnly.filter(function(x) { return x.epc !== excludeEpc; });
+        var html = '<option value="">— Keep current tag —</option>';
+        if (available.length) {
+          html += available.map(function(x) {
+            return '<option value="' + esc(x.epc) + '">' + esc(x.tag_label) + ' — ' + esc(x.epc) +
+              esc(previousUseSuffix(x)) + '</option>';
+          }).join('');
+        }
+        selectEl.innerHTML = html;
+        if (keepValue && available.some(function(x) { return x.epc === keepValue; })) {
+          selectEl.value = keepValue;
+        } else {
+          selectEl.value = '';
+        }
+      }
+
+      function refreshReplaceEpcSelects(pendingOnly) {
+        var modalReplace = document.getElementById('modal_new_epc');
+        var formReplace = document.getElementById('new_epc');
+        var modalEpc = document.getElementById('modal_epc');
+        var formEpc = document.getElementById('epc');
+        var modalOpen = document.getElementById('editModalBackdrop');
+        modalOpen = modalOpen && modalOpen.classList.contains('open');
+        fillReplaceEpcSelect(
+          modalReplace,
+          pendingOnly,
+          modalOpen && modalEpc ? modalEpc.value : ''
+        );
+        fillReplaceEpcSelect(formReplace, pendingOnly, formEpc ? formEpc.value : '');
+      }
+
       function refreshPending() {
         fetch('/api/pending_cards?include_assigned=1').then(function(r) { return r.json(); }).then(function(d) {
           var rows = d.items || [];
           var pendingOnly = rows.filter(function(x) { return (x.status || 'pending') === 'pending'; });
+          var assignedOnly = rows.filter(function(x) { return (x.status || '') === 'assigned'; });
+          lastPendingOnly = pendingOnly;
+          refreshReplaceEpcSelects(pendingOnly);
           var currentValue = pendingSelect.value;
-          pendingCountLabel.textContent = pendingOnly.length + ' pending';
+          pendingCountLabel.textContent = pendingOnly.length + ' pending · ' + assignedOnly.length + ' assigned';
           if (pendingOnly.length) {
             usePendingBtn.style.display = 'inline-block';
             pendingSelect.innerHTML = pendingOnly.map(function(x) {
-              return '<option value="' + esc(x.epc) + '">' + esc(x.tag_label) + ' — ' + esc(x.epc.substring(0, 20)) + '…</option>';
+              return '<option value="' + esc(x.epc) + '">' + esc(x.tag_label) + ' — ' +
+                esc(x.epc.substring(0, 20)) + '…' + esc(previousUseSuffix(x)) + '</option>';
             }).join('');
             if (pendingOnly.some(function(x) { return x.epc === currentValue; })) pendingSelect.value = currentValue;
           } else {
             usePendingBtn.style.display = 'none';
             pendingSelect.innerHTML = '<option value="">No pending tags</option>';
           }
-          pendingTbody.innerHTML = rows.map(function(x) {
-            var asg = x.assigned_student_id || '—';
-            var hay = esc((x.tag_label + ' ' + x.epc + ' ' + (x.assigned_student_id || '')).toLowerCase());
-            return '<tr data-status="' + esc(x.status) + '" data-haystack="' + hay + '"><td>' + esc(x.tag_label) + '</td><td>' +
-              esc(x.status) + '</td><td class="epc" title="' + esc(x.epc) + '"><span class="epc-wrap">' + esc(x.epc) +
-              '</span></td><td>' + esc(asg) + '</td><td><button type="button" class="danger tiny" data-remove-epc="' +
-              esc(x.epc) + '">Remove</button></td></tr>';
+          pendingTbody.innerHTML = rows.map(function(x, idx) {
+            var st = (x.status || 'pending').toLowerCase();
+            var prevLabel = previousUseLabel(x);
+            var prevHay = prevLabel ? ' ' + prevLabel : '';
+            var hay = esc((x.tag_label + ' ' + x.epc + ' ' + (x.assigned_student_id || '') + ' ' +
+              ((x.enrollment && x.enrollment.student_name) || '') + prevHay).toLowerCase());
+            var tagCell = esc(x.tag_label);
+            if (st === 'pending' && prevLabel) {
+              tagCell += '<span class="queue-prev-use" title="This tag was assigned before">Was: ' +
+                esc(prevLabel) + '</span>';
+            }
+            var statusCell = '<span class="status-pill ' + esc(st) + '">' + esc(st) + '</span>';
+            if (st === 'pending' && prevLabel) {
+              statusCell += '<span class="status-pill used-before" title="Previously assigned to ' +
+                esc(prevLabel) + '">used before</span>';
+            }
+            return '<tr data-status="' + esc(st) + '" data-epc="' + esc(x.epc) + '" data-haystack="' + hay +
+              '"><td>' + (idx + 1) + '</td><td>' + tagCell + '</td><td>' + statusCell +
+              '</td><td class="epc" title="' + esc(x.epc) +
+              '"><span class="epc-wrap">' + esc(x.epc) + '</span></td><td class="person-cell">' +
+              queuePersonCell(x) + '</td><td class="queue-actions">' + queueActionCells(x) + '</td></tr>';
           }).join('');
           if (!rows.length) {
-            pendingTbody.innerHTML = '<tr><td colspan="5" class="hint">No scanned tags yet.</td></tr>';
+            pendingTbody.innerHTML = '<tr><td colspan="6" class="hint">No scanned tags yet.</td></tr>';
+          }
+          if (pendingCards) {
+            pendingCards.innerHTML = rows.length
+              ? rows.map(queueMobileCard).join('')
+              : '<p class="hint">No scanned tags yet.</p>';
           }
           filterPendingRows();
         }).catch(function() {});
@@ -777,14 +1414,48 @@
 
       var editBackdrop = document.getElementById('editModalBackdrop');
       var closeEditBtn = document.getElementById('closeEditModalBtn');
+      var modalPhotoPreview = document.getElementById('modal_photo_preview');
+      var modalPhotoInput = document.getElementById('modal_photo');
+      var modalClearPhotoWrap = document.getElementById('modal_clear_photo_wrap');
+      var modalClearPhoto = document.getElementById('modal_clear_photo');
+      var enrollmentPhotoPath = {{ url_for('enrollment_photo', epc_raw='__EPC__')|tojson }};
+
+      function enrollmentPhotoUrl(epc) {
+        return enrollmentPhotoPath.replace('__EPC__', encodeURIComponent(epc || ''));
+      }
+
+      function resetModalPhoto(hasPhoto, epc) {
+        if (modalPhotoInput) modalPhotoInput.value = '';
+        if (modalClearPhoto) modalClearPhoto.checked = false;
+        if (!modalPhotoPreview || !modalClearPhotoWrap) return;
+        if (hasPhoto && epc) {
+          modalPhotoPreview.src = enrollmentPhotoUrl(epc) + '?t=' + Date.now();
+          modalPhotoPreview.style.display = '';
+          modalClearPhotoWrap.style.display = '';
+        } else {
+          modalPhotoPreview.removeAttribute('src');
+          modalPhotoPreview.style.display = 'none';
+          modalClearPhotoWrap.style.display = 'none';
+        }
+      }
+
       function closeEditModal() {
         if (!editBackdrop) return;
         editBackdrop.classList.remove('open');
         editBackdrop.setAttribute('aria-hidden', 'true');
       }
-      function openEditModalFromBtn(btn) {
+      function openEditModalFromBtn(btn, returnTab) {
         if (!editBackdrop || !btn) return;
-        document.getElementById('modal_epc').value = btn.getAttribute('data-epc') || '';
+        var epc = btn.getAttribute('data-epc') || '';
+        var tabField = document.getElementById('modal_return_tab');
+        if (tabField) tabField.value = returnTab || 'directory';
+        document.getElementById('modal_epc').value = epc;
+        var modalNewEpc = document.getElementById('modal_new_epc');
+        if (modalNewEpc) {
+          fillReplaceEpcSelect(modalNewEpc, lastPendingOnly, epc);
+        }
+        var reuseRadio = document.querySelector('#editModalBackdrop input[name="old_card_disposition"][value="reuse"]');
+        if (reuseRadio) reuseRadio.checked = true;
         document.getElementById('modal_student_id').value = btn.getAttribute('data-student-id') || '';
         document.getElementById('modal_student_name').value = btn.getAttribute('data-student-name') || '';
         document.getElementById('modal_grade').value = btn.getAttribute('data-grade') || '';
@@ -793,11 +1464,21 @@
         document.getElementById('modal_role_student').checked = role === 'student';
         document.getElementById('modal_role_teacher').checked = role === 'teacher';
         document.getElementById('modal_role_staff').checked = role === 'staff';
+        resetModalPhoto(btn.getAttribute('data-has-photo') === '1', epc);
         editBackdrop.classList.add('open');
         editBackdrop.setAttribute('aria-hidden', 'false');
       }
-      document.querySelectorAll('.open-edit-modal').forEach(function(btn) {
-        btn.addEventListener('click', function() { openEditModalFromBtn(btn); });
+      document.addEventListener('click', function(ev) {
+        var t = ev.target;
+        if (t && t.classList && t.classList.contains('open-edit-modal')) {
+          openEditModalFromBtn(t, 'directory');
+        }
+      });
+      document.querySelectorAll('.nav-panel a').forEach(function(a) {
+        a.addEventListener('click', function() {
+          var menu = a.closest('details.nav-menu');
+          if (menu) menu.open = false;
+        });
       });
       if (closeEditBtn) closeEditBtn.addEventListener('click', closeEditModal);
       if (editBackdrop) {
@@ -808,6 +1489,125 @@
       document.addEventListener('keydown', function(ev) {
         if (ev.key === 'Escape') closeEditModal();
       });
+
+      function initPersonPicker(root) {
+        if (!root) return;
+        var searchInput = root.querySelector('input[type="search"]');
+        var resultsBox = root.querySelector('.person-search-results');
+        var preview = root.querySelector('.person-preview');
+        if (!searchInput || !resultsBox) return;
+
+        function fieldIds() {
+          var form = root.closest('form');
+          if (!form) return null;
+          var sid = form.querySelector('[name="student_id"]');
+          var sname = form.querySelector('[name="student_name"]');
+          var grade = form.querySelector('[name="grade"]');
+          var contact = form.querySelector('[name="contact"]');
+          if (!sid) return null;
+          return { sid: sid, sname: sname, grade: grade, contact: contact };
+        }
+
+        function currentRole() {
+          var form = root.closest('form');
+          if (!form) return 'student';
+          var checked = form.querySelector('input[name="person_role"]:checked');
+          return (checked && checked.value) ? checked.value : 'student';
+        }
+
+        function clearPersonFields() {
+          var f = fieldIds();
+          if (!f) return;
+          f.sid.value = '';
+          if (f.sname) f.sname.value = '';
+          if (f.grade) f.grade.value = '';
+          if (f.contact) f.contact.value = '';
+          if (preview) preview.textContent = '';
+        }
+
+        function fillPersonFields(person) {
+          var f = fieldIds();
+          if (!f || !person) { clearPersonFields(); return; }
+          f.sid.value = person.id || '';
+          if (f.sname) f.sname.value = person.name || '';
+          if (f.grade) f.grade.value = person.grade || '';
+          if (f.contact) f.contact.value = person.contact || '';
+          if (preview) {
+            var lines = [];
+            if (person.name) lines.push(person.name);
+            var meta = [person.id, person.grade, person.contact].filter(Boolean).join(' · ');
+            if (meta) lines.push(meta);
+            if (person.has_rfid) lines.push('Already has RFID on portal');
+            preview.textContent = lines.join('\n');
+          }
+        }
+
+        function hideResults() {
+          resultsBox.hidden = true;
+          resultsBox.innerHTML = '';
+        }
+
+        var debounceTimer = null;
+        function runSearch(q) {
+          fetch('/api/portal_people_search?role=' + encodeURIComponent(currentRole()) +
+                '&q=' + encodeURIComponent(q || ''))
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+              var rows = (data && data.results) ? data.results : [];
+              if (!rows.length) {
+                resultsBox.innerHTML = '<div style="padding:0.6rem 0.7rem;color:var(--muted);font-size:0.8rem;">No matches.</div>';
+                resultsBox.hidden = false;
+                return;
+              }
+              resultsBox.innerHTML = '';
+              rows.forEach(function(row) {
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'person-search-item';
+                btn.innerHTML = '<span>' + esc(row.text || '') + '</span>' +
+                  (row.subtext ? '<span class="sub">' + esc(row.subtext) + '</span>' : '');
+                btn.addEventListener('click', function() {
+                  fillPersonFields(row.person || {});
+                  searchInput.value = row.text || '';
+                  hideResults();
+                });
+                resultsBox.appendChild(btn);
+              });
+              resultsBox.hidden = false;
+            })
+            .catch(function() {
+              resultsBox.innerHTML = '<div style="padding:0.6rem 0.7rem;color:#f85149;font-size:0.8rem;">Search failed.</div>';
+              resultsBox.hidden = false;
+            });
+        }
+
+        searchInput.addEventListener('input', function() {
+          clearTimeout(debounceTimer);
+          var q = (searchInput.value || '').trim();
+          if (!q) { hideResults(); return; }
+          debounceTimer = setTimeout(function() { runSearch(q); }, 250);
+        });
+        searchInput.addEventListener('focus', function() {
+          var q = (searchInput.value || '').trim();
+          if (q) runSearch(q);
+        });
+        document.addEventListener('click', function(ev) {
+          if (!root.contains(ev.target)) hideResults();
+        });
+
+        var form = root.closest('form');
+        if (form) {
+          form.querySelectorAll('input[name="person_role"]').forEach(function(radio) {
+            radio.addEventListener('change', function() {
+              searchInput.value = '';
+              clearPersonFields();
+              hideResults();
+            });
+          });
+        }
+      }
+
+      document.querySelectorAll('[data-person-picker]').forEach(initPersonPicker);
     })();
   </script>
 </body>

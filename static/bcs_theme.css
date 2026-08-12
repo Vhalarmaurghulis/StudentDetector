@@ -1,0 +1,405 @@
+/* Batangas Christian School — shared operator UI (matches bcs-edu.com) */
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Space+Grotesk:wght@400;500;600;700&display=swap");
+
+:root {
+  --navy: #14253d;
+  --navy-deep: #0f1c2e;
+  --navy-mid: #243852;
+  --gold: #b8922a;
+  --gold-soft: #f0e2b8;
+  --ink: #121826;
+  --muted: #667085;
+  --line: #e8edf4;
+  --surface: #f7f9fc;
+  --soft: #eef3f9;
+  --white: #ffffff;
+  --ok: #0f7a5a;
+  --ok-soft: #ecfdf5;
+  --warn: #a67f20;
+  --warn-soft: #fef3c7;
+  --err: #b42318;
+  --err-soft: #fef2f2;
+  --accent: #0f7a5a;
+  --accent-soft: #e6f6f0;
+  --cyan: #00d4ff;
+  --font-display: "Space Grotesk", system-ui, sans-serif;
+  --font-body: "Space Grotesk", system-ui, sans-serif;
+  --font-brand: "Fraunces", Georgia, serif;
+  --radius: 14px;
+  --radius-sm: 10px;
+  --shadow: 0 10px 30px rgba(4, 12, 24, 0.06);
+  --max: 960px;
+
+  /* aliases used by older dark-theme pages */
+  --bg: var(--surface);
+  --panel: var(--white);
+  --border: var(--line);
+  --text: var(--ink);
+  --danger: var(--err);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body.bcs-app {
+  margin: 0;
+  font-family: var(--font-body);
+  color: var(--ink);
+  background:
+    radial-gradient(1200px 500px at 10% -10%, rgba(184, 146, 42, 0.12), transparent 55%),
+    radial-gradient(900px 420px at 100% 0%, rgba(20, 37, 61, 0.08), transparent 50%),
+    var(--surface);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.015em;
+  min-height: 100vh;
+}
+
+a {
+  color: var(--navy-mid);
+  font-weight: 600;
+  text-decoration: none;
+}
+a:hover {
+  color: var(--gold);
+  text-decoration: underline;
+}
+
+.bcs-top {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(16px) saturate(1.2);
+  border-bottom: 1px solid rgba(7, 24, 46, 0.08);
+}
+
+.bcs-top-inner {
+  width: min(100% - 2rem, var(--max));
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 4.25rem;
+  padding-block: 0.35rem;
+}
+
+.bcs-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.bcs-brand:hover {
+  text-decoration: none;
+  color: inherit;
+}
+
+.bcs-brand-logo {
+  width: 2.75rem;
+  height: auto;
+  max-height: 3rem;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+}
+
+.bcs-brand-text {
+  min-width: 0;
+}
+
+.bcs-brand-name {
+  font-family: var(--font-brand);
+  font-weight: 650;
+  font-size: 1.05rem;
+  color: var(--navy);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.bcs-brand-tag {
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-top: 0.12rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bcs-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 0.9rem;
+  align-items: center;
+  justify-content: flex-end;
+  font-size: 0.82rem;
+}
+
+.bcs-wrap {
+  width: min(100% - 2rem, var(--max));
+  margin: 0 auto;
+  padding: 1.25rem 0 2.5rem;
+}
+
+.bcs-page-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.5vw, 1.75rem);
+  font-weight: 700;
+  color: var(--navy);
+  letter-spacing: -0.03em;
+}
+
+.bcs-page-sub {
+  margin: 0.4rem 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  max-width: 42rem;
+}
+
+.bcs-panel {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1.1rem 1.15rem;
+  margin-top: 1rem;
+  box-shadow: var(--shadow);
+}
+
+.bcs-panel h2 {
+  margin: 0 0 0.45rem;
+  font-size: 1.05rem;
+  color: var(--navy);
+  font-weight: 700;
+}
+
+.bcs-hint {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin: 0 0 0.75rem;
+}
+
+.bcs-flow {
+  background: linear-gradient(135deg, rgba(15, 122, 90, 0.08), rgba(184, 146, 42, 0.1));
+  border: 1px solid rgba(184, 146, 42, 0.28);
+  color: var(--navy-mid);
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.88rem;
+  margin-top: 1rem;
+}
+
+.bcs-warn {
+  background: var(--warn-soft);
+  border: 1px solid #f0e2b8;
+  color: #92400e;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.88rem;
+  margin-top: 1rem;
+}
+
+.bcs-tabs {
+  display: flex;
+  gap: 0.35rem;
+  margin-top: 1rem;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.35rem;
+  box-shadow: var(--shadow);
+}
+
+.bcs-tab {
+  flex: 1;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  padding: 0.7rem 1rem;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.bcs-tab.active {
+  background: var(--navy);
+  color: var(--white);
+}
+
+.bcs-row {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.bcs-app button,
+.bcs-app select,
+.bcs-app input,
+.bcs-app textarea {
+  font: inherit;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--white);
+  color: var(--ink);
+  padding: 0.55rem 0.8rem;
+}
+
+.bcs-app button {
+  cursor: pointer;
+  font-weight: 600;
+  background: var(--soft);
+  color: var(--navy);
+}
+.bcs-app button:hover:not(:disabled) {
+  border-color: #cfd8e6;
+  background: #e4ebf4;
+}
+.bcs-app button.ok,
+.bcs-app button.primary {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: #fff;
+}
+.bcs-app button.ok:hover:not(:disabled),
+.bcs-app button.primary:hover:not(:disabled) {
+  background: #0c6a4e;
+}
+.bcs-app button.warn {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #fff;
+}
+.bcs-app button.danger-outline {
+  background: transparent;
+  border-color: var(--err);
+  color: var(--err);
+}
+.bcs-app button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.bcs-app button.preset.active {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #fff;
+}
+
+.bcs-app input,
+.bcs-app select,
+.bcs-app textarea {
+  min-height: 42px;
+  background: var(--white);
+}
+.bcs-app input:focus,
+.bcs-app select:focus,
+.bcs-app textarea:focus {
+  outline: none;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(184, 146, 42, 0.18);
+}
+
+.bcs-badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+}
+.bcs-badge.ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+  border: 1px solid #86efac;
+}
+.bcs-badge.off {
+  background: var(--err-soft);
+  color: var(--err);
+  border: 1px solid #fecaca;
+}
+.bcs-badge.info {
+  background: var(--soft);
+  color: var(--navy-mid);
+  border: 1px solid #dbe4ef;
+}
+
+.bcs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-top: 0.5rem;
+}
+
+.bcs-item {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 0.8rem 0.9rem;
+}
+.bcs-item .name {
+  font-weight: 700;
+  color: var(--navy);
+}
+.bcs-item .meta {
+  color: var(--muted);
+  font-size: 0.82rem;
+  margin-top: 0.2rem;
+}
+
+.bcs-msg {
+  margin-top: 0.65rem;
+  font-size: 0.88rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--radius-sm);
+  display: none;
+}
+.bcs-msg.show {
+  display: block;
+}
+.bcs-msg.ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.bcs-msg.err {
+  background: var(--err-soft);
+  color: var(--err);
+}
+.bcs-msg.info {
+  background: var(--soft);
+  color: var(--navy-mid);
+}
+
+.bcs-advanced {
+  margin-top: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--white);
+  padding: 0.5rem 0.95rem 0.95rem;
+  box-shadow: var(--shadow);
+}
+.bcs-advanced summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-weight: 600;
+  padding: 0.4rem 0;
+}
+
+.bcs-footer-note {
+  margin-top: 1.5rem;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.bcs-footer-note a {
+  color: var(--gold);
+}

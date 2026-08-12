@@ -1,0 +1,22 @@
+StudentDetector Client — deploy without editing YAML on each PC
+================================================================
+
+1. Install from StudentDetectorClientSetup.exe (run build_client_installer.bat on dev PC).
+
+2. COM port: config uses serial_port: AUTO
+   - On start, the scanner prints which COM it chose.
+   - If it picks the wrong device (multiple USB serial adapters), set this ONCE on that PC:
+     System Properties → Environment Variables → User or System:
+       STUDENTDETECTOR_SERIAL_PORT=COM8
+     (use your real port from Device Manager)
+
+3. School-wide defaults (server URL, debounce, reader type) live in the repo under:
+     installer\client\config.client.production.yaml   — QB0A / 57600 / mm_rcp
+     installer\client\config.client.development.yaml  — E0F8FEFE / 115200 binary
+   Change those, rebuild the installer, reinstall clients — no Notepad on each machine.
+
+4. Attendance rules (1h block per EPC, first tap of day = arrived) are on the SERVER
+   config (e.g. config.production.yaml debounce_ms, sms_bridge.force_arrived_first_local_day_tap).
+   After server updates, restart Enroll UI; clients only need reinstall when scanner/display change.
+
+5. Launcher: StudentDetectorClientLauncher.bat (switch dev/prod, run scanner).

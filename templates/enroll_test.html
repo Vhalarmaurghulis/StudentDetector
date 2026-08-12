@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Enroll test — StudentDetector</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --ok: #238636;
+      --ok-text: #3fb950;
+      --warn: #d29922;
+      --danger: #da3633;
+      --danger-text: #ff7b72;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 1rem; }
+    .top {
+      display: flex; justify-content: space-between; gap: 1rem;
+      align-items: flex-start; flex-wrap: wrap; margin-bottom: 1rem;
+    }
+    h1 { margin: 0; font-size: 1.35rem; }
+    .sub { color: var(--muted); margin: 0.35rem 0 0; font-size: 0.9rem; max-width: 36rem; }
+    .links a { color: var(--accent); text-decoration: none; font-weight: 600; font-size: 0.85rem; }
+    .links a:hover { text-decoration: underline; }
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 0.65rem; margin-bottom: 1rem;
+    }
+    .stat {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 0.75rem 0.9rem;
+    }
+    .stat .k { color: var(--muted); font-size: 0.75rem; font-weight: 600; }
+    .stat .v { font-size: 1.35rem; font-weight: 700; margin-top: 0.15rem; }
+    .hero {
+      background: var(--panel); border: 2px solid var(--border);
+      border-radius: 16px; padding: 1.25rem; min-height: 320px;
+      display: grid; grid-template-columns: 200px 1fr; gap: 1.25rem; align-items: center;
+    }
+    .hero.idle { border-color: var(--border); }
+    .hero.ok { border-color: var(--ok); box-shadow: 0 0 0 1px #23863655; }
+    .hero.bad { border-color: var(--danger); box-shadow: 0 0 0 1px #da363355; }
+    .photo-box {
+      width: 200px; height: 240px; border-radius: 12px;
+      background: #0d1117; border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden; color: var(--muted); font-size: 0.85rem; text-align: center;
+    }
+    .photo-box img { width: 100%; height: 100%; object-fit: cover; }
+    .badge {
+      display: inline-block; font-size: 0.75rem; font-weight: 800;
+      letter-spacing: 0.04em; padding: 0.35rem 0.7rem; border-radius: 999px;
+      margin-bottom: 0.65rem;
+    }
+    .badge.wait { background: #30363d; color: var(--muted); }
+    .badge.ok { background: #23863633; color: var(--ok-text); border: 1px solid #23863666; }
+    .badge.bad { background: #da363333; color: var(--danger-text); border: 1px solid #da363366; }
+    .name { font-size: 1.75rem; font-weight: 750; margin: 0 0 0.35rem; line-height: 1.2; }
+    .meta { color: var(--muted); font-size: 0.95rem; margin: 0.2rem 0; }
+    .epc {
+      font-family: ui-monospace, Consolas, monospace; font-size: 0.85rem;
+      word-break: break-all; color: #79c0ff; margin-top: 0.75rem;
+    }
+    .hint { color: var(--muted); font-size: 0.85rem; margin-top: 1rem; }
+    .panel {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 1rem; margin-top: 1rem;
+    }
+    .panel h2 { margin: 0 0 0.5rem; font-size: 1rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { text-align: left; padding: 0.45rem 0.4rem; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 0.75rem; }
+    tr.tap-ok td:first-child { color: var(--ok-text); font-weight: 700; }
+    tr.tap-bad td:first-child { color: var(--danger-text); font-weight: 700; }
+    .row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-top: 0.75rem; }
+    input[type=file], button {
+      font: inherit; border-radius: 8px; border: 1px solid var(--border);
+      background: #21262d; color: var(--text); padding: 0.45rem 0.7rem;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .warn { color: #e3b341; font-size: 0.85rem; margin-top: 0.5rem; }
+    @media (max-width: 720px) {
+      .hero { grid-template-columns: 1fr; }
+      .photo-box { width: 100%; height: 220px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>Enrollment test</h1>
+        <p class="sub">
+          Wave an enrolled card at the Ethernet desk scanner
+          (<code>run_client_scanner_bulk.bat</code>). Confirms name / ID / photo without SMS.
+        </p>
+      </div>
+      <div class="links">
+        <a href="{{ url_for('bulk_enroll_page') }}">Bulk enroll</a>
+        · <a href="{{ classic_enroll_url }}">Classic enroll</a>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="k">Enrolled</div><div class="v" id="statEnrolled">—</div></div>
+      <div class="stat"><div class="k">With photo</div><div class="v" id="statPhoto">—</div></div>
+      <div class="stat"><div class="k">Missing photo</div><div class="v" id="statNoPhoto">—</div></div>
+      <div class="stat"><div class="k">Tests this session</div><div class="v" id="statTaps">0</div></div>
+    </div>
+
+    <div class="hero idle" id="hero">
+      <div class="photo-box" id="photoBox">Wave a card</div>
+      <div>
+        <div class="badge wait" id="statusBadge">WAITING</div>
+        <h2 class="name" id="displayName">Ready for scan</h2>
+        <p class="meta" id="displayId">Student ID —</p>
+        <p class="meta" id="displayGrade">Grade / role —</p>
+        <p class="meta" id="displayContact">Contact —</p>
+        <div class="epc" id="displayEpc">EPC —</div>
+        <div class="warn" id="photoWarn" hidden></div>
+        <div class="row" id="photoUploadRow" hidden>
+          <input type="file" id="photoFile" accept="image/*">
+          <button type="button" class="primary" id="photoUploadBtn">Upload photo</button>
+        </div>
+      </div>
+    </div>
+    <p class="hint">Keep RFIDDemo DISCONNECTED. Desk scanner must target this Enroll UI (port {{ port }}).</p>
+
+    <div class="panel">
+      <h2>Recent test taps</h2>
+      <table>
+        <thead>
+          <tr><th>Result</th><th>Name</th><th>Student ID</th><th>Photo</th><th>EPC</th><th>Time</th></tr>
+        </thead>
+        <tbody id="historyBody">
+          <tr><td colspan="6" style="color:var(--muted)">No taps yet</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let lastEpc = null;
+    let tapCount = 0;
+    const history = [];
+
+    function setIdle() {
+      $('hero').className = 'hero idle';
+      $('statusBadge').className = 'badge wait';
+      $('statusBadge').textContent = 'WAITING';
+      $('displayName').textContent = 'Ready for scan';
+      $('displayId').textContent = 'Student ID —';
+      $('displayGrade').textContent = 'Grade / role —';
+      $('displayContact').textContent = 'Contact —';
+      $('displayEpc').textContent = 'EPC —';
+      $('photoBox').innerHTML = 'Wave a card';
+      $('photoWarn').hidden = true;
+      $('photoUploadRow').hidden = true;
+    }
+
+    function renderHistory() {
+      if (!history.length) {
+        $('historyBody').innerHTML = '<tr><td colspan="6" style="color:var(--muted)">No taps yet</td></tr>';
+        return;
+      }
+      $('historyBody').innerHTML = history.slice(0, 30).map((h) => `
+        <tr class="${h.enrolled ? 'tap-ok' : 'tap-bad'}">
+          <td>${h.enrolled ? 'ENROLLED' : 'NOT ENROLLED'}</td>
+          <td>${escapeHtml(h.name || '—')}</td>
+          <td>${escapeHtml(h.student_id || '—')}</td>
+          <td>${h.has_photo ? 'yes' : 'no'}</td>
+          <td style="font-family:ui-monospace,Consolas,monospace;font-size:0.75rem">${escapeHtml(h.epc)}</td>
+          <td>${escapeHtml(h.time)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    async function refreshStats() {
+      const r = await fetch('/api/test/stats', { credentials: 'same-origin' });
+      const j = await r.json();
+      if (!j.ok) return;
+      $('statEnrolled').textContent = j.enrolled_count;
+      $('statPhoto').textContent = j.with_photo;
+      $('statNoPhoto').textContent = j.without_photo;
+    }
+
+    async function showTap(epc) {
+      const r = await fetch('/api/test/lookup?epc=' + encodeURIComponent(epc), { credentials: 'same-origin' });
+      const j = await r.json();
+      if (!j.ok) return;
+      tapCount += 1;
+      $('statTaps').textContent = String(tapCount);
+      const enrolled = !!j.enrolled;
+      $('hero').className = 'hero ' + (enrolled ? 'ok' : 'bad');
+      $('statusBadge').className = 'badge ' + (enrolled ? 'ok' : 'bad');
+      $('statusBadge').textContent = enrolled ? 'ENROLLED OK' : 'NOT ENROLLED';
+      $('displayName').textContent = j.student_name || (enrolled ? '(no name)' : 'Unknown card');
+      $('displayId').textContent = 'Student ID: ' + (j.student_id || '—');
+      $('displayGrade').textContent = (j.grade || '—') + ' · ' + (j.person_role || 'student');
+      $('displayContact').textContent = 'Contact: ' + (j.contact || '—');
+      $('displayEpc').textContent = 'EPC ' + j.epc;
+
+      if (j.photo_url) {
+        $('photoBox').innerHTML = '<img alt="Student photo" src="' + j.photo_url + '&_=' + Date.now() + '">';
+        $('photoWarn').hidden = true;
+        $('photoUploadRow').hidden = true;
+      } else {
+        $('photoBox').innerHTML = enrolled ? 'No photo on file' : '—';
+        if (enrolled) {
+          $('photoWarn').hidden = false;
+          $('photoWarn').textContent = 'Photo missing — gate display will show name only. Upload below or use Classic enroll.';
+          $('photoUploadRow').hidden = false;
+          $('photoUploadBtn').dataset.epc = j.epc;
+        } else {
+          $('photoWarn').hidden = true;
+          $('photoUploadRow').hidden = true;
+        }
+      }
+
+      history.unshift({
+        enrolled,
+        name: j.student_name || '',
+        student_id: j.student_id || '',
+        has_photo: !!j.has_photo,
+        epc: j.epc,
+        time: new Date().toLocaleTimeString(),
+      });
+      renderHistory();
+      refreshStats();
+    }
+
+    $('photoUploadBtn').addEventListener('click', async () => {
+      const epc = $('photoUploadBtn').dataset.epc;
+      const file = $('photoFile').files && $('photoFile').files[0];
+      if (!epc || !file) {
+        alert('Choose a photo file first.');
+        return;
+      }
+      const fd = new FormData();
+      fd.append('epc', epc);
+      fd.append('photo', file);
+      $('photoUploadBtn').disabled = true;
+      try {
+        const r = await fetch('/api/test/photo', { method: 'POST', body: fd, credentials: 'same-origin' });
+        const j = await r.json();
+        if (!j.ok) throw new Error(j.error || 'upload failed');
+        await showTap(epc);
+      } catch (e) {
+        alert(String(e.message || e));
+      } finally {
+        $('photoUploadBtn').disabled = false;
+      }
+    });
+
+    async function poll() {
+      try {
+        const r = await fetch('/api/last_epc', { credentials: 'same-origin' });
+        const j = await r.json();
+        const epc = (j.epc || '').trim().toUpperCase();
+        if (epc && epc !== lastEpc) {
+          lastEpc = epc;
+          await showTap(epc);
+        }
+      } catch (_) { /* keep polling */ }
+    }
+
+    setIdle();
+    refreshStats();
+    setInterval(poll, 400);
+    setInterval(refreshStats, 8000);
+  </script>
+</body>
+</html>

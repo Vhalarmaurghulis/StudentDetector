@@ -22,15 +22,16 @@ Click **Enroll**. You can also remove enrollments from the table. The reader mus
 
 ---
 
-## 1. Student in SQL Server (AdminStudentDB)
+## 1. Person in SQL Server (AdminStudentDB)
 
-The student must exist in your database with **StudentId** and **Contact** (phone number for SMS).
+The person (student/teacher/staff) must exist in your database with **StudentId** and **Contact** (phone number for SMS).
 
 - **Where:** AdminStudentDB → **Students** table (or your app that manages students).
 - **Required:** A row with the **same** `StudentId` you will use in Step 2, and a non‑empty **Contact** (e.g. `09288334687`).
-- **Who does it:** Usually your school/admin system or TAPnTEXT. StudentDetector only **reads** this table; it does not create or edit students.
+- **Who does it:** Usually your school/admin system or TAPnTEXT. StudentDetector only **reads** this table; it does not create or edit records.
 
-If the student is not in SQL Server or has no Contact, taps will still be logged but no SMS will be sent.
+If the person is not in SQL Server or has no Contact, taps will still be logged.  
+For teacher/staff only, if Contact is missing, the app can fall back to `sms_bridge.management_phones` (if configured).
 
 ---
 
@@ -67,13 +68,58 @@ This links one **physical card/tag** (its EPC) to one **student_id**.
 
 After this, the next time that tag is waved you should see `[TAP] ... -> Daniel (2024-001)` and SMS will go to the Contact from SQL Server.
 
-### Option B — Many students (bulk)
+### Teacher/Staff note
 
-For many tags (e.g. ~600):
+- Enroll teacher/staff normally (same EPC → student_id flow), but set their role as `teacher` or `staff` in the Enroll UI.
+- SMS destination priority is now:
+  1) assigned Contact (SQL Server Contact, or enrollment contact fallback), then
+  2) `sms_bridge.management_phones` if no Contact exists.
 
-1. **Capture EPCs** — Run the reader and wave each card once; write down or log each EPC (or export to CSV).
-2. **CSV format** — e.g. `epc,student_id,student_name`.
-3. **Bulk script** — A script that reads the CSV and calls `Storage(...).enroll(epc, student_id, name)` for each row (Phase 3 in the plan). You can add this when you’re ready.
+### Option B — Bulk desk enroll (class of tags, no SMS)
+
+Use this on the **server PC** with a **second desk scanner**. Production Enroll UI on **:5050** and the gate client scanner stay running as usual.
+
+**Does not send SMS or hit the gate display** (`forward_to_attendance: false` on port **5052**). Enrollments still write to the same `data/studentdetector.db`, so the gate recognizes new cards immediately.
+
+#### One-time: Hostinger people API
+
+Upload these files from your BCS portal source (`UPDATED_BCS/bcs-edu.online`) to Hostinger:
+
+- `api/rfid_people_search.php` (new)
+- `includes/rfid_gate_enroll.php` (updated — grade filter / larger limit)
+
+StudentDetector already calls `https://bcs-edu.com/api/rfid_people_search` via `portal_sync.people_search_url`.
+
+#### Run on the server
+
+1. Configure the desk scanner in [`config.bulk_enroll.yaml`](../config.bulk_enroll.yaml):
+   - **Ethernet (QW0A / RFIDDemo NET):** `reader.interface: net`, `host` + `port` (example `192.168.1.136` / `49152`). **DISCONNECT RFIDDemo** before starting (one TCP client only).
+   - **USB/serial:** `reader.interface: serial` and `serial_port` (or `AUTO`).
+2. Start Bulk Enroll UI:
+
+```powershell
+.\run_enroll_ui_bulk.bat
+```
+
+Open **http://127.0.0.1:5052/bulk**
+
+3. Start the desk scanner (separate window):
+
+```powershell
+.\run_client_scanner_bulk.bat
+```
+
+4. **Capture** — wave each class tag once. Each gets an auto name (`NEW-…`) in the pending queue.
+5. **Assign** — Load roster from Hostinger (pick grade / search), select a tag + student, Save. Repeat.
+6. **Verify (optional)** — open **http://127.0.0.1:5052/test** with the desk scanner still running. Wave each enrolled card; the page shows ENROLLED OK + name/photo (no SMS).
+
+**Photos:** Bulk Assign downloads the portal student photo when `photo_url` is present (from updated `api/rfid_people_search.php`). If the portal has no photo, upload via **http://127.0.0.1:5052/test** or Classic enroll. Gate display needs `photo_path` under `data/enrollment_photos/` and production Enroll UI reachable at `enroll_ui_url`.
+
+Upload this Hostinger file after pulling the latest people-search photo fields:
+
+- `api/rfid_people_search.php` (from `UPDATED_BCS/bcs-edu.online`)
+
+Caution: **Clear pending** clears the shared `pending_cards` queue (same DB as production Enroll UI). Prefer removing one tag at a time during school hours.
 
 ---
 
@@ -81,7 +127,7 @@ For many tags (e.g. ~600):
 
 | Step | Where | What |
 |------|--------|------|
-| 1 | **SQL Server** (AdminStudentDB.Students) | Student exists with **StudentId** and **Contact**. |
-| 2 | **StudentDetector** (`enroll.py`) | Run `enroll.py <EPC> <student_id> [name]` so that tag’s EPC is linked to that student_id. |
+| 1 | **SQL Server** (AdminStudentDB.Students) / **Hostinger** students | Person exists with **StudentId** and **Contact**. |
+| 2 | **StudentDetector** (Enroll UI, Bulk Enroll, or `enroll.py`) | Link EPC → student_id in SQLite. |
 
 After both are done, when that card is waved: reader sees EPC → SQLite says “this is 2024-001” → SQL Server gives Contact → SMS is queued and sent.

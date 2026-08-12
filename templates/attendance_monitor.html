@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Attendance & SMS monitor — StudentDetector</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --ok: #3fb950;
+      --warn: #d29922;
+      --danger: #f85149;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      font-size: 14px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(13,17,23,0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 0.65rem 1rem;
+    }
+    .header-inner {
+      max-width: 1400px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1rem;
+      align-items: center;
+      justify-content: space-between;
+    }
+    h1 { font-size: 1.15rem; margin: 0; color: var(--accent); font-weight: 600; }
+    .nav a { color: var(--accent); margin-right: 0.75rem; font-size: 0.875rem; }
+    .nav a:hover { text-decoration: underline; }
+    .muted { color: var(--muted); font-size: 0.8rem; }
+    .wrap { max-width: 1400px; margin: 0 auto; padding: 0.75rem 1rem 2rem; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+      margin-bottom: 0.75rem;
+    }
+    .toolbar label { font-size: 0.8rem; color: var(--muted); }
+    .toolbar input, .toolbar select {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 0.35rem 0.5rem;
+      font-size: 0.85rem;
+    }
+    section {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.65rem 0.75rem;
+      margin-bottom: 1rem;
+    }
+    section h2 {
+      margin: 0 0 0.5rem;
+      font-size: 0.95rem;
+      color: #c9d1d9;
+      font-weight: 600;
+    }
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+      min-width: 1180px;
+    }
+    th, td {
+      border-bottom: 1px solid var(--border);
+      padding: 0.35rem 0.45rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+    tr:hover td { background: rgba(56,139,253,0.06); }
+    .pill {
+      display: inline-block;
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+    .src-client { background: #1f3d2d; color: #56d364; }
+    .src-serial { background: #1c2a4a; color: #79c0ff; }
+    .src-unknown { background: #3d2f1f; color: #e3b341; }
+    .src-mock { background: #3d1f3d; color: #db61a2; }
+    .role-student { color: #79c0ff; }
+    .role-teacher { color: #d2a8ff; }
+    .role-staff { color: #ffa657; }
+    .sms-sent { color: var(--ok); }
+    .sms-pending, .sms-retry { color: var(--warn); }
+    .sms-failed { color: var(--danger); }
+    .mono { font-family: ui-monospace, Consolas, monospace; font-size: 0.72rem; word-break: break-all; }
+    .msg-cell { max-width: 420px; white-space: pre-wrap; word-break: break-word; }
+    #statusLine { min-height: 1.2em; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <h1>Attendance &amp; SMS monitor</h1>
+      <div class="nav">
+        <a href="{{ url_for('index', tab='enroll') }}">Enroll &amp; queue</a>
+        <a href="{{ url_for('index', tab='directory') }}">Directory</a>
+        <a href="{{ url_for('attendance_monitor_page') }}{% if monitor_key %}?key={{ monitor_key }}{% endif %}">Attendance &amp; SMS log</a>
+        <a href="{{ url_for('dev_monitor_page') }}{{ dev_monitor_query }}">Gate monitor</a>
+        {% if auth_enabled and auth_user %}<span class="muted">{{ auth_user }} · <a href="{{ url_for('logout') }}">Sign out</a></span>{% endif %}
+      </div>
+    </div>
+  </header>
+  <div class="wrap">
+    <p class="muted" style="margin-top:0">
+      Shows every <strong>tap</strong> logged to SQLite (EPC, name, role, <em>source path</em>) and every <strong>SMS outbox</strong> row with full message text.
+      Use <strong>Source</strong> to tell client-queue HTTP posts from direct serial reads.
+      For <code>client_queue</code> rows, <strong>HTTP client</strong> is the machine that called <code>/api/pending_scan</code> (your PowerShell PC vs a scanner PC).
+      {% if not attendance_forward_enabled %}
+      <span style="color:var(--warn)">Attendance forward is OFF — taps here may only reflect the reader process writing to the same DB, not this UI&rsquo;s forwarder.</span>
+      {% endif %}
+    </p>
+    <p class="muted" style="margin:0 0 0.75rem">
+      If you use <code>DEV_MONITOR_KEY</code>, append <code>?key=…</code> to this page URL and keep it in bookmarks. Auto-refresh every 4s.
+    </p>
+    <div class="toolbar">
+      <label>Rows <select id="limSel" aria-label="Row limit">
+        <option value="80">80</option>
+        <option value="150" selected>150</option>
+        <option value="250">250</option>
+        <option value="400">400</option>
+      </select></label>
+      <label>Filter <input type="search" id="filterIn" placeholder="EPC, name, id, phone, message…" style="min-width:220px;width:min(100%,360px)"></label>
+      <span id="statusLine" class="muted"></span>
+    </div>
+    <section>
+      <h2>Tap log (newest first)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Time (UTC)</th>
+              <th>Source</th>
+              <th>HTTP client</th>
+              <th>User-Agent</th>
+              <th>Role</th>
+              <th>Name</th>
+              <th>Student ID</th>
+              <th>EPC</th>
+              <th>Raw / reader hint</th>
+            </tr>
+          </thead>
+          <tbody id="tapBody"></tbody>
+        </table>
+      </div>
+    </section>
+    <section>
+      <h2>SMS outbox (newest first)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Status</th>
+              <th>Created</th>
+              <th>Sent</th>
+              <th>Student ID</th>
+              <th>EPC</th>
+              <th>Phone</th>
+              <th>Bridge</th>
+              <th>Message</th>
+              <th>Error</th>
+            </tr>
+          </thead>
+          <tbody id="smsBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+  <script>
+    const MONITOR_KEY = {{ monitor_key | tojson }};
+
+    function esc(s) {
+      const d = document.createElement('div');
+      d.textContent = s == null ? '' : String(s);
+      return d.innerHTML;
+    }
+
+    function srcClass(ch) {
+      if (ch === 'client_queue') return 'src-client';
+      if (ch === 'mock') return 'src-mock';
+      if (ch === 'unknown') return 'src-unknown';
+      return 'src-serial';
+    }
+
+    function roleClass(r) {
+      const x = (r || 'student').toLowerCase();
+      if (x === 'teacher') return 'role-teacher';
+      if (x === 'staff') return 'role-staff';
+      return 'role-student';
+    }
+
+    function smsStatusClass(st) {
+      const s = (st || '').toLowerCase();
+      if (s === 'sent') return 'sms-sent';
+      if (s === 'failed') return 'sms-failed';
+      return 'sms-pending';
+    }
+
+    function rowMatchesFilter(rowText, q) {
+      if (!q) return true;
+      return rowText.toLowerCase().includes(q.toLowerCase());
+    }
+
+    let lastPayload = null;
+
+    function renderTables() {
+      const d = lastPayload;
+      const st = document.getElementById('statusLine');
+      if (!d || !d.ok) return;
+      st.textContent = 'Updated ' + (d.generated_at || '') + ' · ' + (d.taps || []).length + ' taps · ' + (d.sms_outbox || []).length + ' SMS rows';
+      const fq = (document.getElementById('filterIn').value || '').trim();
+
+      const tapBody = document.getElementById('tapBody');
+      tapBody.innerHTML = '';
+      (d.taps || []).forEach(function (t) {
+        const rowText = [t.created_at, t.source_channel, t.http_client, t.http_ua, t.person_role, t.student_name, t.student_id, t.epc, t.raw_line].join(' ');
+        if (!rowMatchesFilter(rowText, fq)) return;
+        const tr = document.createElement('tr');
+        tr.innerHTML =
+          '<td class="mono">' + esc(t.created_at) + '</td>' +
+          '<td><span class="pill ' + srcClass(t.source_channel) + '">' + esc(t.source_channel) + '</span></td>' +
+          '<td class="mono">' + esc(t.http_client || '—') + '</td>' +
+          '<td class="mono" style="max-width:240px;white-space:pre-wrap;word-break:break-word;font-size:0.68rem">' + esc(t.http_ua || '') + '</td>' +
+          '<td class="' + roleClass(t.person_role) + '">' + esc(t.person_role) + '</td>' +
+          '<td>' + esc(t.student_name || '—') + '</td>' +
+          '<td class="mono">' + esc(t.student_id || '—') + '</td>' +
+          '<td class="mono">' + esc(t.epc) + '</td>' +
+          '<td class="mono">' + esc(t.raw_line || '') + '</td>';
+        tapBody.appendChild(tr);
+      });
+
+      const smsBody = document.getElementById('smsBody');
+      smsBody.innerHTML = '';
+      (d.sms_outbox || []).forEach(function (s) {
+        const rowText = [s.id, s.status, s.created_at, s.sent_at, s.student_id, s.epc, s.phone, s.last_bridge, s.message, s.last_error].join(' ');
+        if (!rowMatchesFilter(rowText, fq)) return;
+        const tr = document.createElement('tr');
+        tr.innerHTML =
+          '<td class="mono">' + esc(s.id) + '</td>' +
+          '<td class="mono ' + smsStatusClass(s.status) + '">' + esc(s.status) + '</td>' +
+          '<td class="mono">' + esc(s.created_at || '') + '</td>' +
+          '<td class="mono">' + esc(s.sent_at || '') + '</td>' +
+          '<td class="mono">' + esc(s.student_id || '') + '</td>' +
+          '<td class="mono">' + esc(s.epc || '') + '</td>' +
+          '<td class="mono">' + esc(s.phone || '') + '</td>' +
+          '<td class="mono">' + esc(s.last_bridge || '') + '</td>' +
+          '<td class="msg-cell">' + esc(s.message || '') + '</td>' +
+          '<td class="mono">' + esc((s.last_error || '').slice(0, 200)) + '</td>';
+        smsBody.appendChild(tr);
+      });
+    }
+
+    async function load() {
+      const lim = document.getElementById('limSel').value;
+      const keyQ = MONITOR_KEY ? ('&key=' + encodeURIComponent(MONITOR_KEY)) : '';
+      const url = '/api/attendance-monitor?limit=' + encodeURIComponent(lim) + '&ts=' + Date.now() + keyQ;
+      const st = document.getElementById('statusLine');
+      try {
+        const res = await fetch(url);
+        const d = await res.json();
+        if (!d.ok) {
+          lastPayload = null;
+          st.textContent = d.error || 'Error';
+          return;
+        }
+        lastPayload = d;
+        renderTables();
+      } catch (e) {
+        lastPayload = null;
+        st.textContent = 'Fetch failed: ' + (e && e.message ? e.message : String(e));
+      }
+    }
+
+    document.getElementById('limSel').addEventListener('change', load);
+    document.getElementById('filterIn').addEventListener('input', function () { renderTables(); });
+    load();
+    setInterval(load, 4000);
+  </script>
+</body>
+</html>

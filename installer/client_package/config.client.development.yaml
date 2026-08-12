@@ -1,8 +1,10 @@
-# Client scanner development profile
-# Final static client settings.
+# Client scanner development (E0F8FEFE binary frames @ 115200)
+# Edit here, then run build_client_installer.bat — reinstall clients to deploy.
+#
+# serial_port: AUTO  → see console. Override: STUDENTDETECTOR_SERIAL_PORT=COM3
 
 reader:
-  serial_port: "COM3"
+  serial_port: "AUTO"
   baud_rate: 115200
   timeout_seconds: 1.0
   binary_frame_header_hex: "E0F8FEFE"
@@ -12,5 +14,5 @@ reader:
 client_scanner:
   enabled: true
   server_base_url: "http://192.168.1.110:5050"
-  debounce_ms: 1200
+  debounce_ms: 60000
   skip_known_cards: false

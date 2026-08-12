@@ -1,7 +1,7 @@
 [Setup]
 AppId={{3E040E3D-AB9A-4E85-BD9A-6DFB6A619A31}
 AppName=StudentDetector Client Suite
-AppVersion=1.0.0
+AppVersion=1.0.1
 AppPublisher=StudentDetector
 DefaultDirName={autopf}\StudentDetector Client
 DefaultGroupName=StudentDetector Client

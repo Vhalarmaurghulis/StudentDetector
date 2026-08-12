@@ -3,6 +3,7 @@ cd /d "%~dp0"
 title StudentDetector client scanner
 echo.
 echo Starting StudentDetector client scanner...
+echo Default config: config.yaml  ^(use run_client_scanner_prod.bat for config.production.yaml^)
 echo Folder: %CD%
 echo.
 if exist ".venv\Scripts\python.exe" (

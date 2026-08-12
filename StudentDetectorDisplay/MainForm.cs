@@ -21,7 +21,10 @@ public class MainForm : Form
     private bool _running;
     private System.Windows.Forms.Timer? _clockTimer;
     private System.Windows.Forms.Timer? _rowCleanupTimer;
+    private System.Windows.Forms.Timer? _spotlightQueueTimer;
     private int _tapCount;
+    private readonly Queue<(TapPayload Payload, DateTime TapTime)> _spotlightQueue = new();
+    private DateTime _nextSpotlightAt = DateTime.MinValue;
     private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(8) };
     private readonly Dictionary<Control, DateTime> _rowExpiresAt = new();
     private static readonly object _photoCacheLock = new();
@@ -30,6 +33,7 @@ public class MainForm : Form
     private static readonly TimeSpan PhotoCacheTtl = TimeSpan.FromMinutes(8);
 
     private const int RowVisibleSeconds = 22;
+    private const int SpotlightHoldMs = 1500;
     private const int MaxRows = 48;
 
     private const string SchoolName = "BATANGAS CHRISTIAN SCHOOL";
@@ -100,6 +104,9 @@ public class MainForm : Form
         _rowCleanupTimer = new System.Windows.Forms.Timer { Interval = 1000 };
         _rowCleanupTimer.Tick += (_, _) => CleanupExpiredRows();
         _rowCleanupTimer.Start();
+        _spotlightQueueTimer = new System.Windows.Forms.Timer { Interval = 200 };
+        _spotlightQueueTimer.Tick += (_, _) => ProcessSpotlightQueue();
+        _spotlightQueueTimer.Start();
         UpdateClockDate();
         UpdateGreeting();
         UpdateEmptyHint();
@@ -381,19 +388,42 @@ public class MainForm : Form
         int oh = pnlSpotlightOutput.ClientSize.Height;
         if (ow < 80 || oh < 80) return;
 
-        lblSpotlightOutputName.Font?.Dispose();
-        lblSpotlightOutputName.Font = new Font("Segoe UI", Math.Max(24f, Math.Min(48f, 36f * s)), FontStyle.Bold);
         lblSpotlightOutputEvent.Font?.Dispose();
         lblSpotlightOutputEvent.Font = new Font("Segoe UI", Math.Max(14f, 18f * s), FontStyle.Bold);
+
+        int evtHRow = Math.Max(34, (int)(38 * s));
+        int badgePad = Math.Max(16, (int)(20 * s));
+        int badgeW = TextRenderer.MeasureText(
+            lblSpotlightOutputEvent.Text,
+            lblSpotlightOutputEvent.Font,
+            new Size(int.MaxValue, evtHRow),
+            TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Width + badgePad;
+        badgeW = Math.Min(190, Math.Max(104, badgeW));
+        lblSpotlightOutputEvent.Size = new Size(badgeW, evtHRow);
+
+        int innerGap = Math.Max(10, (int)(12 * s));
+        int rowPad = Math.Max(6, innerGap / 2);
+        int nameGap = Math.Max(8, (int)(10 * s));
+        int nameMaxW = Math.Max(80, ow - badgeW - rowPad * 2 - nameGap);
+
+        float maxNamePt = Math.Max(24f, Math.Min(48f, 36f * s));
+        float minNamePt = Math.Max(14f, 18f * s);
+        lblSpotlightOutputName.Font?.Dispose();
+        lblSpotlightOutputName.Font = FitFontSingleLine(
+            lblSpotlightOutputName.Text,
+            "Segoe UI",
+            FontStyle.Bold,
+            maxNamePt,
+            minNamePt,
+            nameMaxW);
+        lblSpotlightOutputName.TextAlign = ContentAlignment.MiddleLeft;
+        lblSpotlightOutputName.AutoEllipsis = true;
 
         int nameH2 = TextRenderer.MeasureText(
             lblSpotlightOutputName.Text,
             lblSpotlightOutputName.Font,
-            new Size(ow, int.MaxValue),
-            TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl).Height;
-        int evtH2 = Math.Max(42, (int)(50 * s));
-        int innerGap = Math.Max(10, (int)(12 * s));
-        int badgeW = Math.Min(150, Math.Max(110, (int)(132 * s)));
+            new Size(nameMaxW, int.MaxValue),
+            TextFormatFlags.SingleLine | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis).Height;
         int picAvailable = Math.Max(130, oh - nameH2 - innerGap * 2);
         int picSize2 = Math.Max(220, Math.Min(ow, picAvailable));
 
@@ -401,16 +431,38 @@ public class MainForm : Form
         picSpotlightOutput.Location = new Point((ow - picSize2) / 2, 0);
 
         int y2 = picSpotlightOutput.Bottom + innerGap;
-        lblSpotlightOutputName.SetBounds(0, y2, ow, nameH2 + 8);
+        lblSpotlightOutputName.SetBounds(rowPad, y2, nameMaxW, nameH2 + 8);
 
-        // Put Tap in/out on the same row as the name (right side).
-        int evtHRow = Math.Max(34, (int)(38 * s));
-        lblSpotlightOutputEvent.Size = new Size(badgeW, evtHRow);
-        int rowPad = Math.Max(6, innerGap / 2);
         int badgeLeft = ow - lblSpotlightOutputEvent.Width - rowPad;
         int badgeTop = y2 + Math.Max(0, (lblSpotlightOutputName.Height - lblSpotlightOutputEvent.Height) / 2);
         lblSpotlightOutputEvent.Left = Math.Max(0, Math.Min(badgeLeft, ow - lblSpotlightOutputEvent.Width));
         lblSpotlightOutputEvent.Top = Math.Max(0, Math.Min(badgeTop, oh - lblSpotlightOutputEvent.Height));
+    }
+
+    /// <summary>Shrink font until name fits on one line beside the Tap in/out badge.</summary>
+    private static Font FitFontSingleLine(
+        string text,
+        string fontFamily,
+        FontStyle style,
+        float maxPt,
+        float minPt,
+        int maxWidthPx)
+    {
+        var sample = string.IsNullOrWhiteSpace(text) ? "—" : text.Trim();
+        maxPt = Math.Max(minPt, maxPt);
+        for (float pt = maxPt; pt >= minPt; pt -= 0.5f)
+        {
+            using var probe = new Font(fontFamily, pt, style, GraphicsUnit.Point);
+            var sz = TextRenderer.MeasureText(
+                sample,
+                probe,
+                new Size(maxWidthPx, int.MaxValue),
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+            if (sz.Width <= maxWidthPx)
+                return new Font(fontFamily, pt, style, GraphicsUnit.Point);
+        }
+
+        return new Font(fontFamily, minPt, style, GraphicsUnit.Point);
     }
 
     private void UpdateSpotlight(TapPayload p, DateTime tapTime)
@@ -530,8 +582,11 @@ public class MainForm : Form
         _running = false;
         _clockTimer?.Stop();
         _rowCleanupTimer?.Stop();
+        _spotlightQueueTimer?.Stop();
         _rowCleanupTimer?.Dispose();
+        _spotlightQueueTimer?.Dispose();
         _rowCleanupTimer = null;
+        _spotlightQueueTimer = null;
 
         HttpListener? listenerCopy;
         Thread? threadCopy;
@@ -737,7 +792,7 @@ public class MainForm : Form
             scrollW = Math.Max(QueueMinContentWidth, ClientSize.Width - 48);
         int innerW = Math.Max(CardMinWidth, scrollW - flowQueue.Padding.Horizontal);
 
-        UpdateSpotlight(p, tapTime);
+        EnqueueSpotlight(p, tapTime);
 
         while (flowQueue.Controls.Count >= MaxRows)
         {
@@ -756,7 +811,6 @@ public class MainForm : Form
             Math.Max(11f, Math.Min(14f, 12f * s))
         );
         flowQueue.Controls.Add(row);
-        flowQueue.Controls.SetChildIndex(row, 0);
         _rowExpiresAt[row] = tapTime.AddSeconds(RowVisibleSeconds);
 
         // Avoid full form relayout on each tap; this keeps scan-to-display responsive.
@@ -764,6 +818,34 @@ public class MainForm : Form
         tblQueue?.PerformLayout();
         UpdateEmptyHint();
         pnlQueueScroll.ScrollControlIntoView(row);
+    }
+
+    private void EnqueueSpotlight(TapPayload p, DateTime tapTime)
+    {
+        if (InvokeRequired)
+        {
+            BeginInvoke((Action)(() => EnqueueSpotlight(p, tapTime)));
+            return;
+        }
+        _spotlightQueue.Enqueue((p, tapTime));
+        if (_nextSpotlightAt == DateTime.MinValue)
+            _nextSpotlightAt = DateTime.Now;
+        ProcessSpotlightQueue();
+    }
+
+    private void ProcessSpotlightQueue()
+    {
+        if (InvokeRequired)
+        {
+            BeginInvoke((Action)ProcessSpotlightQueue);
+            return;
+        }
+        if (_spotlightQueue.Count == 0) return;
+        if (DateTime.Now < _nextSpotlightAt) return;
+
+        var next = _spotlightQueue.Dequeue();
+        UpdateSpotlight(next.Payload, next.TapTime);
+        _nextSpotlightAt = DateTime.Now.AddMilliseconds(SpotlightHoldMs);
     }
 
     private void CleanupExpiredRows()
@@ -1094,7 +1176,7 @@ public class MainForm : Form
         };
         lblSectionSubtitle = new Label
         {
-            Text = $"Newest on top · rows clear after ~{RowVisibleSeconds}s (display keeps running)",
+            Text = $"FIFO order · rows clear after ~{RowVisibleSeconds}s (display keeps running)",
             ForeColor = TextMuted,
             AutoSize = true,
             Dock = DockStyle.Fill,
@@ -1426,6 +1508,17 @@ public class MainForm : Form
             int rightPad = 20;
             int pillW = _lblPill.Width;
             int textMax = Math.Max(120, w - textX - pillW - 24 - rightPad);
+
+            _lblName.Font?.Dispose();
+            _lblName.Font = FitFontSingleLine(
+                _lblName.Text,
+                "Segoe UI",
+                FontStyle.Bold,
+                21f,
+                13f,
+                textMax);
+            _lblName.AutoEllipsis = true;
+            _lblName.TextAlign = ContentAlignment.MiddleLeft;
 
             _lblName.SetBounds(textX, 20, textMax, Math.Max(28, _lblName.PreferredHeight));
             _lblMeta.SetBounds(textX, _lblName.Bottom + 4, textMax, Math.Max(22, _lblMeta.PreferredHeight));

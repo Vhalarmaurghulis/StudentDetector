@@ -1,18 +1,49 @@
 # Production profile (strict parent-notification controls)
 # Goal: at most 2 SMS/day per parent number (usually IN + OUT).
+#
+# Server PC (scanner on this machine): USB reader COM6 @ 57600, Enroll UI on 192.168.1.110:5050.
+# COM numbers are local to each PC — if reader moves to a client PC, change only that PC’s config.
 
 reader:
-  serial_port: "COM3"
-  baud_rate: 115200
+  serial_port: "COM6"
+  baud_rate: 57600
   timeout_seconds: 1.0
-  binary_frame_header_hex: "E0F8FEFE"
-  binary_frame_length: 27
-  binary_frame_mask_tail_bytes: 4
+  binary_frame_header_hex: ""
+  binary_frame_length: 0
+  binary_frame_mask_tail_bytes: 0
+  mm_rcp_pick_e280_12byte_epcs: true
+  mm_rcp_epc_length_bytes: 12
+  # strict = parse CC FF FF 20 … inventory (matches RFIDDemo). slide = legacy (often fake extra EPCs).
+  mm_rcp_epc_extraction_mode: strict
 
-debounce_ms: 3600000
+# Same EPC: short ignore for accidental double-wave only (Day Control can change live).
+# Full day IN/OUT is controlled by attendance_flow: class_gated (not this timer).
+debounce_ms: 5000
+# class_gated = IN once + SMS; ignore until class Allow OUT; then OUT + SMS.
+# toggle = old arrived/left flip every accepted tap (legacy).
+attendance_flow: class_gated
+class_gated:
+  # false = teachers/staff need Day Control "Allow all OUT" or individual early OUT
+  staff_can_out_anytime: false
+# If the last arrived/left toggle in SQLite is older than this many hours, the next SMS
+# uses "arrived" again (avoids bogus "left" days later when a tag is still near the reader).
+tap_state_max_age_hours_for_toggle: 10
 daily_cooldown_reset:
   enabled: true
   time: "04:00"
+  # When false, the daily reset does NOT wipe in-memory EPC debounce — avoids a burst of
+  # phantom taps/SMS right after reset for tags still in the antenna field.
+  clear_epc_debounce: false
+  # Clear "Allow OUT" unlocks each morning so every class starts IN-only again.
+  clear_class_out_unlocks: true
+  # Optional: same moment as debounce reset (first tap after local 04:00 crosses the marker).
+  # WARNING: purge_sms_outbox deletes undelivered SMS (pending/retry); parents will NOT get those texts.
+  purge_sms_outbox: true
+  purge_sms_outbox_include_sending: false
+  # Deletes only pending_cards with status=pending (unassigned queue in Enroll UI).
+  purge_pending_cards: false
+  # Clears in-RAM SMS spacing/template keys and bridge cooldown map (does not reset daily SMS caps).
+  clear_sms_in_memory: true
 webhook_url: "http://192.168.1.12:5051/tap"
 database_path: "data/studentdetector.db"
 enroll_ui_url: "http://192.168.1.110:5050"
@@ -32,6 +63,8 @@ sms_bridge:
   student_cooldown_seconds: 600
   daily_limit_per_phone: 2
   use_arrived_left: true
+  # First accepted tap on each local calendar day is always "arrived" (not "left" after yesterday).
+  force_arrived_first_local_day_tap: true
   arrived_templates:
     - "Your child {name} ({student_id}) has ARRIVED at school at {time}."
     - "{name} ({student_id}) is now IN school as of {time}."
@@ -56,7 +89,31 @@ sql_server:
 # Client scanner queue mode (scanner -> enroll server queue)
 client_scanner:
   enabled: true
-  server_base_url: "http://127.0.0.1:5050"
-  debounce_ms: 800
+  # Same-machine OK: matches Enroll UI when bound to 0.0.0.0:5050
+  server_base_url: "http://192.168.1.110:5050"
+  # Same EPC re-posted to /api/pending_scan only after this gap (reduces noise from client readers).
+  debounce_ms: 60000
   skip_known_cards: false
   forward_to_attendance: true
+
+# Push each student tap to BCS portal (bcs-edu.com on Hostinger).
+# Keep webhook_url for local gate display; portal_sync is a second POST.
+portal_sync:
+  enabled: true
+  # Per-tap official attendance (optional; needs student mapped in portal)
+  url: "https://bcs-edu.com/api/rfid_attendance"
+  # Bulk push whole StudentDetector DB — run run_portal_db_sync.bat
+  full_sync_url: "https://bcs-edu.com/api/rfid_sync"
+  # Pull enrollments saved on Hostinger (Admin → RFID Enroll) back to Windows
+  enroll_pull_url: "https://bcs-edu.com/api/rfid_enroll_export"
+  # Enroll UI person picker (same Students/Teachers data as Admin → RFID Enroll).
+  people_search_url: "https://bcs-edu.com/api/rfid_people_search"
+  # Immediate write to Admin RFID Enroll + students/teachers.rfid_tag on each bulk assign
+  enroll_push_url: "https://bcs-edu.com/api/rfid_enroll_push"
+  sync_chunk_size: 500
+  # Automatic push+pull while run_prod.bat is running (no manual bat needed).
+  auto_sync_enabled: true
+  auto_sync_interval_seconds: 180
+  # Same secret as RFID_ATTENDANCE_API_KEY on Hostinger (set PORTAL_SYNC_API_KEY in .env)
+  api_key: ""
+  timeout_seconds: 30
